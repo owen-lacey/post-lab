@@ -90,11 +90,11 @@ export function FrameNode({ data: { item }, selected }: ItemNodeProps<'frame'>) 
     <div className={cn('relative size-full rounded-lg border-2', color.fill, color.border)}>
       <ItemHandles />
       <ItemResizer item={item} selected={selected} />
-      <div className="absolute -top-8 left-0 max-w-full">
+      <div className="absolute -top-8 left-0 max-w-full text-sm font-medium">
         <EditableText
           item={item}
           singleLine
-          className={cn('truncate pt-1 text-sm font-medium whitespace-pre', color.text)}
+          className={cn('truncate pt-1 whitespace-pre', color.text)}
         />
       </div>
     </div>
@@ -176,7 +176,9 @@ export function LinkNode({ data: { item }, selected }: ItemNodeProps<'link'>) {
       ) : (
         <LinkPreviewCard preview={item.preview} />
       )}
-      <EditableText item={item} className="text-sm" editorClassName="min-h-12 resize-none" />
+      <div className="text-sm">
+        <EditableText item={item} editorClassName="min-h-12 resize-none" />
+      </div>
     </div>
   );
 }

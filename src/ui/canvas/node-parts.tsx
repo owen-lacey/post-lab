@@ -112,7 +112,11 @@ export function TextEditor({ initial, singleLine = false, className, onDone }: T
       finish(draft);
     },
     onKeyDown,
-    className: cn('nodrag nopan nowheel bg-background', className),
+    // Inherit the item's text size: the shadcn controls set their own (text-base md:text-sm).
+    className: cn(
+      'nodrag nopan nowheel bg-background text-[length:inherit] md:text-[length:inherit]',
+      className,
+    ),
   };
   return singleLine ? <Input {...props} /> : <Textarea {...props} />;
 }
