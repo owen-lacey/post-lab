@@ -2,8 +2,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ITEM_SCHEMAS } from '../shared/schemas';
-import { renderGuide } from './guide';
-import { boardExists, createBoard, writeGuide } from './host';
+import { renderGuide, renderSkill } from './guide';
+import { boardExists, createBoard, SKILL_PATH, writeGuide, writeSkill } from './host';
 import { makeHost } from './test-helpers';
 
 describe('host board folder', () => {
@@ -23,6 +23,21 @@ describe('host board folder', () => {
     const hostRoot = await makeHost({ '.post-lab/README.md': 'hand edit' });
     await writeGuide(hostRoot);
     expect(await readFile(join(hostRoot, '.post-lab/README.md'), 'utf8')).toBe(renderGuide());
+  });
+});
+
+describe('Claude Code skill', () => {
+  it('is written with its folders', async () => {
+    const hostRoot = await makeHost();
+    await writeSkill(hostRoot);
+    expect(await readFile(join(hostRoot, SKILL_PATH), 'utf8')).toBe(renderSkill());
+  });
+
+  it('has the name and description Claude Code needs, and points at the guide', () => {
+    const [, frontmatter, body] = renderSkill().split('---\n');
+    expect(frontmatter).toMatch(/^name: post-lab$/m);
+    expect(frontmatter).toMatch(/^description: .+$/m);
+    expect(body).toContain('.post-lab/README.md');
   });
 });
 

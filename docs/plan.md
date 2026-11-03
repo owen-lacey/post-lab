@@ -1,6 +1,6 @@
 # post-lab v1 implementation plan
 
-Status: M1–M8 done; revised 2026-11-02 for D15 (one board per host repo, in `.post-lab/`). Implements `docs/requirements.md` (R1–R33, decisions D1–D15); read that first. This plan does not reopen those decisions. Where it fixes a detail they leave open (field names, API routes, milestone order), it says so under "Plan-level details".
+Status: M1–M8 done; revised 2026-11-02 for D15 (one board per host repo, in `.post-lab/`). Implements `docs/requirements.md` (R1–R34, decisions D1–D16); read that first. This plan does not reopen those decisions. Where it fixes a detail they leave open (field names, API routes, milestone order), it says so under "Plan-level details".
 
 Versions below were checked against the npm registry on 2026-10-29.
 
@@ -215,4 +215,5 @@ Accept:
 
 Accept:
 - The packed tarball starts with `npx` in a repo without a package.json and, after `y` is answered at the prompt, creates `.post-lab/README.md` and `.post-lab/items/`.
+- After `y` at the second prompt it also creates `.claude/skills/post-lab/SKILL.md` (D16); after `n` it does not, and later launches never ask again.
 - Installing it as a devDependency and running `npx post-lab` uses the pinned local copy.

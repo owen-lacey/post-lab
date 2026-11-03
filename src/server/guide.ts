@@ -131,6 +131,23 @@ shows
 
 ## Field reference`;
 
+const SKILL = `---
+name: post-lab
+description: Read and edit this repo's post-lab board (the storyboard canvas in .post-lab/). Use when asked about the board, storyboard or canvas, or to add, move or change notes, stickies, text, shapes, frames, images, links, code cells or connectors on it.
+---
+
+# post-lab board
+
+This repo has a post-lab board in \`.post-lab/\`: a canvas the user opens with \`npx post-lab\`. You work on it only by editing its files; an open board shows each change as soon as the file is saved.
+
+Before reading or changing the board, read \`.post-lab/README.md\`. It is the full guide to the file format and always matches the installed post-lab version.
+`;
+
+/** The Claude Code skill that points agents at the guide (D16). */
+export function renderSkill(): string {
+  return SKILL;
+}
+
 /** The agent guide (D11), with the field reference generated from the item schemas (D13). */
 export function renderGuide(): string {
   const types = Object.keys(ITEM_SCHEMAS) as ItemType[];

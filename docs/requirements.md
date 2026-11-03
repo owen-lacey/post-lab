@@ -45,6 +45,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 
 - R24. AI agents work on boards only by editing files. There is no post-lab CLI for editing boards and no MCP server.
 - R25. The host repo contains a short guide explaining the file format so agents can edit boards correctly.
+- R34. Agents find the board and its guide without being told where they are (D16).
 
 ## Distribution and environment
 
@@ -145,6 +146,10 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - D15. One board per host repo (2026-11-02). **Decision: a host repo has exactly one board, stored directly in `.post-lab/` at the repo root (layout in D7). R8 is dropped. `npx post-lab` looks for `.post-lab/` in the directory it runs from; if it is missing it asks `No board found in this directory, start a new one? (Y/n)`, creates `.post-lab/items/` on yes and exits on no. The guide (D11) is rewritten on every launch. A board with no items opens as a blank canvas.**
   - Rationale: a blog post's repo needs one storyboard, so a board list, slugs and board routing are cost with no use. The leading dot marks the folder as tool-managed files, not part of the post. Asking before creating anything means running post-lab in the wrong directory leaves no trace.
   - Rejected: `post-lab/boards/<slug>/` (multiple boards per repo, the original D7 layout).
+
+- D16. Agent discovery (2026-11-03). **Decision: after creating a new board, `npx post-lab` asks `Add a Claude Code skill so agents can find the board (.claude/skills/post-lab/SKILL.md)? (Y/n)` and writes the skill on yes. post-lab writes the skill only then and never touches it again; it belongs to the user. The skill holds only a name, a description that triggers on board work, and a pointer to `.post-lab/README.md`; the guide stays the one source for the format.**
+  - Rationale: agents do not open `.post-lab/README.md` unless told it exists, and the user works through Claude Code as much as through the UI. A skill loads only when the request is about the board, so it costs nothing otherwise. A pointer rather than a copy of the guide keeps one file for the format (D11), and since nothing in it depends on the post-lab version it never needs rewriting, so the user can tune its description without losing the edit. Asking only at board creation means existing boards are never nagged; deleting the skill opts out for good.
+  - Rejected: `llms.txt` (a convention for websites, not read by coding agents in a repo), rewriting the skill on every launch like the guide (would overwrite the user's edits for no gain), editing the user's `CLAUDE.md`/`AGENTS.md` (post-lab would have to merge into a file it does not own).
 
 - D17. Theme (2026-11-03). **Decision: the UI is dark only. `index.html` puts shadcn's `dark` class on `<html>`; React Flow, the Toaster and Vega-Lite charts use their dark modes, and React Flow's chrome maps to the theme tokens (R33). There is no light mode and no toggle.**
   - Rationale: the user wants a dark board, and a single theme keeps one set of colour tokens. No toggle means no remembered preference, which would be user-level state outside the host repo.

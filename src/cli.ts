@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import open from 'open';
-import { boardExists, createBoard, writeGuide } from './server/host';
+import { boardExists, createBoard, SKILL_PATH, writeGuide, writeSkill } from './server/host';
 import { startServer } from './server/start';
 
 const DEFAULT_PORT = 4870;
@@ -21,24 +21,39 @@ function isAddressInUse(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE';
 }
 
-async function confirmNewBoard(): Promise<boolean> {
+type Confirm = (question: string) => Promise<boolean>;
+
+/**
+ * Runs `use` with a yes/no prompt that defaults to yes. One readline serves every question,
+ * so piped answers buffered past the first question are not lost.
+ */
+async function withConfirm<T>(use: (confirm: Confirm) => Promise<T>): Promise<T> {
   const prompt = createInterface({ input: stdin, output: stdout });
-  // Input that ends without an answer (closed stdin) creates nothing.
-  const answer = await new Promise<string | undefined>((resolve) => {
-    prompt.once('close', () => {
-      resolve(undefined);
-    });
-    void prompt.question('No board found in this directory, start a new one? (Y/n) ').then(resolve);
-  });
-  prompt.close();
-  return answer !== undefined && /^(y|yes)?$/i.test(answer.trim());
+  const lines = prompt[Symbol.asyncIterator]();
+  const confirm: Confirm = async (question) => {
+    stdout.write(`${question} (Y/n) `);
+    const answer = await lines.next();
+    // Input that ends without an answer (closed stdin) counts as no.
+    return answer.done !== true && /^(y|yes)?$/i.test(answer.value.trim());
+  };
+  try {
+    return await use(confirm);
+  } finally {
+    prompt.close();
+  }
 }
 
-/** Makes sure the host repo has a board (asking before creating one) and a current guide. */
-async function prepareBoard(hostRoot: string): Promise<boolean> {
+/**
+ * Makes sure the host repo has a board (asking before creating one) and a current guide.
+ * A new board also offers the Claude Code skill, written once and then left to the user (D16).
+ */
+async function prepareBoard(hostRoot: string, confirm: Confirm): Promise<boolean> {
   if (!(await boardExists(hostRoot))) {
-    if (!(await confirmNewBoard())) return false;
+    if (!(await confirm('No board found in this directory, start a new one?'))) return false;
     await createBoard(hostRoot);
+    if (await confirm(`Add a Claude Code skill so agents can find the board (${SKILL_PATH})?`)) {
+      await writeSkill(hostRoot);
+    }
   }
   await writeGuide(hostRoot);
   return true;
@@ -54,7 +69,7 @@ async function main(): Promise<void> {
   });
   const port = parsePort(values.port);
   const hostRoot = process.cwd();
-  if (!(await prepareBoard(hostRoot))) {
+  if (!(await withConfirm((confirm) => prepareBoard(hostRoot, confirm)))) {
     console.log('No board created.');
     return;
   }
