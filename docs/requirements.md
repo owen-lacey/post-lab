@@ -145,3 +145,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - D15. One board per host repo (2026-11-02). **Decision: a host repo has exactly one board, stored directly in `.post-lab/` at the repo root (layout in D7). R8 is dropped. `npx post-lab` looks for `.post-lab/` in the directory it runs from; if it is missing it asks `No board found in this directory, start a new one? (Y/n)`, creates `.post-lab/items/` on yes and exits on no. The guide (D11) is rewritten on every launch. A board with no items opens as a blank canvas.**
   - Rationale: a blog post's repo needs one storyboard, so a board list, slugs and board routing are cost with no use. The leading dot marks the folder as tool-managed files, not part of the post. Asking before creating anything means running post-lab in the wrong directory leaves no trace.
   - Rejected: `post-lab/boards/<slug>/` (multiple boards per repo, the original D7 layout).
+
+- D17. Theme (2026-11-03). **Decision: the UI is dark only. `index.html` puts shadcn's `dark` class on `<html>`; React Flow, the Toaster and Vega-Lite charts use their dark modes, and React Flow's chrome maps to the theme tokens (R33). There is no light mode and no toggle.**
+  - Rationale: the user wants a dark board, and a single theme keeps one set of colour tokens. No toggle means no remembered preference, which would be user-level state outside the host repo.
+  - Rejected: a light/dark/system toggle via `next-themes` (stores the choice in browser localStorage), following the OS setting.

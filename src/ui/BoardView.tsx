@@ -185,6 +185,7 @@ function Canvas({ repo, board }: { repo: string; board: Board }) {
 
   return (
     <ReactFlow
+      colorMode="dark"
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}

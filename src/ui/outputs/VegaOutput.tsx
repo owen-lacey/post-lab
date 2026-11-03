@@ -22,7 +22,7 @@ function VegaChart({ spec, baseUrl }: { spec: VisualizationSpec; baseUrl: string
     if (element === null) return;
     let finalize: (() => void) | undefined;
     let cancelled = false;
-    embed(element, spec, { actions: false, loader: { baseURL: baseUrl } }).then(
+    embed(element, spec, { actions: false, theme: 'dark', loader: { baseURL: baseUrl } }).then(
       (result) => {
         if (cancelled) result.finalize();
         else finalize = result.finalize;

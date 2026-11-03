@@ -120,7 +120,7 @@ Each milestone ends with lint, typecheck, tests and build passing, and with its 
 ### M1. Scaffold and secure server
 
 - pnpm, TypeScript 6, ESLint (`complexity` 10) + typescript-eslint, Prettier, Vitest.
-- Vite + React + Tailwind + shadcn UI shell. shadcn `init` (Vite, Radix) installs `cn`, `radix-ui` and the Geist font; `sonner` pulls in `next-themes`.
+- Vite + React + Tailwind + shadcn UI shell. shadcn `init` (Vite, Radix) installs `cn`, `radix-ui` and the Geist font. The UI is dark only (D17), so the Toaster sets `theme="dark"` and `next-themes` is not used.
 - Hono server serving the built UI and `/api`. `src/cli.ts` with `--port`, `--no-open` and browser open.
 - Security middleware: bind 127.0.0.1, Host check on every request, Origin check on state-changing requests.
 - `pnpm dev`: server via tsx watch against `examples/demo`, plus the Vite dev server (which opens the browser) proxying `/api`.
