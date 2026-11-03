@@ -36,6 +36,7 @@ import {
   type ItemNode,
   type PositionedItem,
 } from './canvas/to-flow';
+import { useClipboard } from './canvas/use-clipboard';
 import { useDrawing } from './canvas/use-drawing';
 import { useImageDrop } from './canvas/use-image-drop';
 import { ProblemsPanel } from './ProblemsPanel';
@@ -58,13 +59,13 @@ function useFlowState(board: Board) {
   const [shown, setShown] = useState(flow);
   const [nodes, setNodes] = useState(flow.nodes);
   const [edges, setEdges] = useState(flow.edges);
-  const [selectId, setSelectId] = useState<string | undefined>(undefined);
+  const [selectIds, setSelectIds] = useState<string[] | undefined>(undefined);
 
   if (flow !== shown) {
     setShown(flow);
-    setNodes(mergeNodes(flow.nodes, nodes, selectId));
+    setNodes(mergeNodes(flow.nodes, nodes, selectIds));
     setEdges(mergeEdges(flow.edges, edges));
-    setSelectId(undefined);
+    setSelectIds(undefined);
   }
 
   const onNodesChange = (changes: NodeChange<CanvasNode>[]) => {
@@ -74,7 +75,7 @@ function useFlowState(board: Board) {
     setEdges((current) => applyEdgeChanges(changes, current));
   };
 
-  return { nodes, edges, onNodesChange, onEdgesChange, selectOnCreate: setSelectId };
+  return { nodes, edges, onNodesChange, onEdgesChange, selectOnCreate: setSelectIds };
 }
 
 /**
@@ -159,14 +160,19 @@ function Canvas({ repo, board }: { repo: string; board: Board }) {
 
   /** A new item is selected; one whose text is typed on the board opens for editing. */
   const placement = usePlacement(itemNodes, (item) => {
-    selectOnCreate(item.id);
+    selectOnCreate([item.id]);
     edit({ saved: [item] });
     if (item.type !== 'cell' && item.type !== 'link') setEditingId(item.id);
   });
 
   const imageDrop = useImageDrop(itemNodes, (item) => {
-    selectOnCreate(item.id);
+    selectOnCreate([item.id]);
     edit({ saved: [item] });
+  });
+
+  useClipboard(nodes, (items) => {
+    selectOnCreate(items.map((item) => item.id));
+    edit({ saved: items });
   });
 
   /** Picking an item tool puts the pen down, and the pen cancels a pending item. */

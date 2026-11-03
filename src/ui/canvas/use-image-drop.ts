@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import { errorMessage, postFile } from '@/lib/api';
 import { newItemId } from '@/lib/ids';
+import { isTextEntry } from '@/lib/text-entry';
 import { imageFiles, imageSize, uploadProblem } from './image-drop';
 import { newImage } from './new-item';
 import { frameBoxes, placeDropped } from './placement';
@@ -10,14 +11,6 @@ import type { ItemNode, PositionedItem } from './to-flow';
 
 /** How far apart several images added at once land. */
 const STAGGER = 24;
-
-/** Where focus takes a paste for itself (a text box), rather than the board. */
-function isTextTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
-  );
-}
 
 /** Uploads the image as `assets/<item-id>.<ext>`, then makes its item, sized to the image. */
 async function makeImage(file: File, centre: XYPosition): Promise<PositionedItem> {
@@ -56,7 +49,7 @@ export function useImageDrop(nodes: ItemNode[], onPlace: (item: PositionedItem) 
   };
 
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
-    if (isTextTarget(event.target) || canvas === null) return;
+    if (isTextEntry(event.target) || canvas === null) return;
     const files = imageFiles(event.clipboardData?.files ?? []);
     if (files.length === 0) return;
     event.preventDefault();

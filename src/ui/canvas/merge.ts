@@ -30,19 +30,19 @@ function withSelected(node: CanvasNode, selected: boolean): CanvasNode {
 
 /**
  * Nodes for the latest items and strokes, merged with the nodes on screen: unchanged ones keep
- * their node as it is. With `select`, that node becomes the only selected one (a newly created
- * item).
+ * their node as it is. With `select`, those nodes become the only selected ones (newly created
+ * or pasted items).
  */
 export function mergeNodes(
   next: CanvasNode[],
   current: CanvasNode[],
-  select?: string,
+  select?: string[],
 ): CanvasNode[] {
   const byId = new Map(current.map((node) => [node.id, node]));
   return next.map((node) => {
     const prev = byId.get(node.id);
     const merged = prev === undefined ? node : keepLocalState(node, prev);
-    return select === undefined ? merged : withSelected(merged, merged.id === select);
+    return select === undefined ? merged : withSelected(merged, select.includes(merged.id));
   });
 }
 

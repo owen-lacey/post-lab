@@ -1,12 +1,5 @@
 import { useEffect } from 'react';
-
-/** Text boxes keep Cmd+Z for their own typing. */
-function isTextEntry(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.matches('input, textarea, select'))
-  );
-}
+import { isTextEntry } from '@/lib/text-entry';
 
 /** Cmd+Z undoes and Shift+Cmd+Z redoes (Ctrl on other systems), unless a text box has focus. */
 export function useUndoKeys(undo: () => void, redo: () => void): void {

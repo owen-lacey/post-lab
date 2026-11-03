@@ -15,6 +15,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - R6a. Content items are styled with a small token set: colour from a fixed palette (~8 colours), size S/M/L, text alignment. Clean, non-hand-drawn look. The UI offers no style options for content items beyond the tokens. Shapes are content items and use the tokens (D7). Opaque freehand strokes may use their own styling (D2).
 - R7. Text boxes and stickies, usable without any code cells. Their text displays as typed; markdown is not rendered (D3).
 - R8. Dropped: one board per host repo (D15).
+- R35. Notes, text boxes and shapes can be copied and pasted, keeping their style tokens, size and text (D18).
 
 ## Moodboard
 
@@ -154,3 +155,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - D17. Theme (2026-11-03). **Decision: the UI is dark only. `index.html` puts shadcn's `dark` class on `<html>`; React Flow, the Toaster and Vega-Lite charts use their dark modes, and React Flow's chrome maps to the theme tokens (R33). There is no light mode and no toggle.**
   - Rationale: the user wants a dark board, and a single theme keeps one set of colour tokens. No toggle means no remembered preference, which would be user-level state outside the host repo.
   - Rejected: a light/dark/system toggle via `next-themes` (stores the choice in browser localStorage), following the OS setting.
+
+- D18. Copy and paste (2026-11-03). **Decision: Cmd+C (Ctrl elsewhere) on the board puts the selected notes, text boxes and shapes on the system clipboard as JSON under `application/x-post-lab+json` (each item's frontmatter and body, with an absolute position and no `frame` or ID), plus their text as `text/plain`. Cmd+V pastes them with new IDs, the group centred on the pointer's last position on the canvas, each item placed in the frame under its centre. One paste is one undo step. Other selected items are not copied. A text box being edited keeps the browser's own copy and paste.**
+  - Rationale: the system clipboard lets a copy move between tabs and between boards in other repos without any state outside the host repo. Pasting validates the payload against the item schemas (D13), so a foreign payload is never written to disk. Pasting at the pointer matches Miro.
+  - Rejected: an in-memory clipboard (same tab only), copying frames with their children, images, links and cells (not needed yet).

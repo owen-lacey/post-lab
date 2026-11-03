@@ -79,8 +79,22 @@ describe('mergeNodes', () => {
     expect(merged).toMatchObject({ position: { x: 5, y: 6 }, dragging: true });
   });
 
+  it('selects every pasted item and nothing else', () => {
+    const third = note('aaaa0003');
+    const merged = mergeNodes(
+      toFlow([...items, third], []).nodes,
+      [{ ...first, selected: true }, second],
+      ['aaaa0002', 'aaaa0003'],
+    );
+    expect(merged.map((node) => node.selected)).toEqual([false, true, true]);
+  });
+
   it('selects only a newly created item', () => {
-    const merged = mergeNodes(toFlow(items, []).nodes, [{ ...first, selected: true }], 'aaaa0002');
+    const merged = mergeNodes(
+      toFlow(items, []).nodes,
+      [{ ...first, selected: true }],
+      ['aaaa0002'],
+    );
     expect(merged.map((node) => node.selected)).toEqual([false, true]);
   });
 });
