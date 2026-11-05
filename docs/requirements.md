@@ -16,6 +16,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - R7. Text boxes and stickies, usable without any code cells. Their text displays as typed; markdown is not rendered (D3).
 - R8. Dropped: one board per host repo (D15).
 - R35. Notes, text boxes and shapes can be copied and pasted, keeping their style tokens, size and text (D18).
+- R42. Refreshing the page keeps the board's pan and zoom (D25).
 
 ## Moodboard
 
@@ -159,3 +160,6 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - D18. Copy and paste (2026-11-03). **Decision: Cmd+C (Ctrl elsewhere) on the board puts the selected notes, text boxes and shapes on the system clipboard as JSON under `application/x-post-lab+json` (each item's frontmatter and body, with an absolute position and no `frame` or ID), plus their text as `text/plain`. Cmd+V pastes them with new IDs, the group centred on the pointer's last position on the canvas, each item placed in the frame under its centre. One paste is one undo step. Other selected items are not copied. A text box being edited keeps the browser's own copy and paste.**
   - Rationale: the system clipboard lets a copy move between tabs and between boards in other repos without any state outside the host repo. Pasting validates the payload against the item schemas (D13), so a foreign payload is never written to disk. Pasting at the pointer matches Miro.
   - Rejected: an in-memory clipboard (same tab only), copying frames with their children, images, links and cells (not needed yet).
+
+- D25. Viewport across refreshes (2026-11-05). **Decision: the board's pan and zoom live in the URL hash as `#x,y,zoom`, rewritten with `history.replaceState` when a pan or zoom ends. On load a valid hash sets the viewport; without one the board fits its items to the screen.**
+  - Rationale: R42 without persisting anything outside the host repo (hard requirement): the hash survives a refresh, writes no file, and adds no browser history entries. Rejected: localStorage/sessionStorage (browser state outside the repo), a file in `.post-lab/` (per-viewer noise in git).

@@ -39,6 +39,7 @@ import {
 import { useClipboard } from './canvas/use-clipboard';
 import { useDrawing } from './canvas/use-drawing';
 import { useImageDrop } from './canvas/use-image-drop';
+import { formatViewportHash, parseViewportHash } from './canvas/viewport-hash';
 import { ProblemsPanel } from './ProblemsPanel';
 import { CreateToolbar, type PendingItem } from './toolbar/CreateToolbar';
 import { SelectionPicker } from './toolbar/SelectionPicker';
@@ -113,6 +114,7 @@ function Canvas({ repo, board }: { repo: string; board: Board }) {
   const { nodes, edges, onNodesChange, onEdgesChange, selectOnCreate } = useFlowState(board);
   const itemNodes = nodes.filter(isItemNode);
   const drawTool = useDrawing();
+  const [startViewport] = useState(() => parseViewportHash(window.location.hash));
   useUndoKeys(undo, redo);
 
   /** Where each dragged item landed, moved into or out of a frame; unmoved items are left out. */
@@ -218,7 +220,11 @@ function Canvas({ repo, board }: { repo: string; board: Board }) {
       panOnScroll
       deleteKeyCode={['Backspace', 'Delete']}
       zoomOnDoubleClick={false}
-      fitView
+      defaultViewport={startViewport}
+      fitView={startViewport === undefined}
+      onMoveEnd={(_event, viewport) => {
+        history.replaceState(null, '', formatViewportHash(viewport));
+      }}
     >
       <Background />
       {drawTool.drawing && <DrawLayer pen={drawTool.pen} onStroke={addStroke} />}
