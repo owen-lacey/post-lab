@@ -40,14 +40,7 @@ function VegaChart({ spec, baseUrl }: { spec: VisualizationSpec; baseUrl: string
   return (
     <>
       {error?.spec === spec && <OutputError message={error.message} />}
-      <div
-        ref={container}
-        className="max-w-full overflow-x-auto"
-        // Clicking a bound control twice (untick, retick) works the chart, not the cell's editor.
-        onDoubleClick={(event) => {
-          event.stopPropagation();
-        }}
-      />
+      <div ref={container} className="max-w-full overflow-x-auto" />
     </>
   );
 }

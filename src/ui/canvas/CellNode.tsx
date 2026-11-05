@@ -166,7 +166,13 @@ function CellEditor({ item }: { item: CellItem }) {
 function CellContent({ item, state }: { item: CellItem; state: RunState }) {
   const { outputs } = useBoard();
   return (
-    <div className="nodrag nopan flex flex-col gap-3 p-3">
+    <div
+      className="nodrag nopan flex flex-col gap-3 p-3"
+      // Only the header opens the editor: outputs hold controls people click repeatedly.
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+      }}
+    >
       {item.body.trim() !== '' && <ItemText body={item.body} className="text-sm" />}
       {state.status === 'failed' && <RunFailure failure={state.failure} />}
       <OutputList cellId={item.id} files={outputs[item.id] ?? []} />
