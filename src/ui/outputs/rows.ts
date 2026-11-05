@@ -1,4 +1,5 @@
 import Papa from 'papaparse';
+import { parseDataText } from '../../shared/data';
 
 export type Row = Record<string, string>;
 
@@ -8,10 +9,6 @@ export interface Rows {
 }
 
 export type RowsResult = { ok: true; value: Rows } | { ok: false; message: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Cell text: strings as they are, other JSON values as JSON, missing values and null empty. */
 function cellText(value: unknown): string {
@@ -30,19 +27,9 @@ function toRows(records: Record<string, unknown>[], columns: string[]): Rows {
 
 /** A `.json` output as a table: it must be an array of objects. Columns in first-seen order. */
 export function jsonRows(text: string): RowsResult {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    return { ok: false, message: `Not valid JSON: ${(error as Error).message}` };
-  }
-  if (!Array.isArray(value) || !value.every(isRecord)) {
-    return {
-      ok: false,
-      message: 'A .json output shows as a table, so it must be an array of objects.',
-    };
-  }
-  return { ok: true, value: toRows(value, [...new Set(value.flatMap(Object.keys))]) };
+  const parsed = parseDataText(text);
+  if (!parsed.ok) return parsed;
+  return { ok: true, value: toRows(parsed.rows, parsed.columns) };
 }
 
 /** A `.csv` output as a table, with the first line as the header. */

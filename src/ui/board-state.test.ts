@@ -10,6 +10,7 @@ const board = (items: Item[] = []): Board => ({
   strokes: { strokes: [] },
   problems: [],
   outputs: {},
+  data: {},
 });
 
 describe('applyEvent', () => {
@@ -32,6 +33,13 @@ describe('applyEvent', () => {
     const set = applyEvent(board(), { type: 'outputs', cellId: 'c', files });
     expect(set.outputs).toEqual({ c: files });
     expect(applyEvent(set, { type: 'outputs', cellId: 'c', files: [] }).outputs).toEqual({});
+  });
+
+  it('sets a data item’s file and drops it with the item', () => {
+    const file = { ok: true as const, columns: ['a'], rows: [{ a: 1 }] };
+    const set = applyEvent(board(), { type: 'data', id: 'd4ta0001', file });
+    expect(set.data).toEqual({ d4ta0001: file });
+    expect(applyEvent(set, { type: 'item-removed', id: 'd4ta0001' }).data).toEqual({});
   });
 
   it('replaces problems and strokes', () => {

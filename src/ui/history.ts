@@ -1,13 +1,31 @@
 import { BOARD_DIR, type Board } from '../shared/board';
+import type { EditableValue } from '../shared/data';
 import { serializeItemFile } from '../shared/item-file';
 import type { Item, Strokes } from '../shared/schemas';
 import { serializeStrokes } from '../shared/strokes-file';
 
-/** One user action on the canvas: items written, item files deleted, the drawing replaced. */
+/**
+ * One value in a data item's file (D24): written as `after` if the file still holds `before`
+ * there (D22).
+ */
+export interface DataChange {
+  id: string;
+  src: string;
+  row: number;
+  key: string;
+  before: EditableValue;
+  after: EditableValue;
+}
+
+/**
+ * One user action on the canvas: items written, item files deleted, the drawing replaced, or a
+ * value changed in a data file.
+ */
 export interface BoardEdit {
   saved?: Item[];
   deleted?: string[];
   strokes?: Strokes;
+  data?: DataChange;
 }
 
 /** An item's state before and after a step; absent means the item did not exist. */
@@ -21,6 +39,8 @@ export interface ItemChange {
 export interface Step {
   items: ItemChange[];
   strokes?: { before: Strokes; after: Strokes };
+  /** A table edit; a step that holds one holds nothing else. */
+  data?: DataChange;
 }
 
 export interface History {
@@ -57,7 +77,7 @@ function itemsById(board: Board): Map<string, Item> {
 }
 
 export function isEmptyStep(step: Step): boolean {
-  return step.items.length === 0 && step.strokes === undefined;
+  return step.items.length === 0 && step.strokes === undefined && step.data === undefined;
 }
 
 /** What an edit changes on the board; items it leaves as they were are not part of the step. */
@@ -70,16 +90,29 @@ export function recordStep(board: Board, change: BoardEdit): Step {
   };
   for (const id of change.deleted ?? []) touch(id, undefined);
   for (const item of change.saved ?? []) touch(item.id, item);
-  const items = [...changes.values()].filter((entry) => !sameItem(entry.before, entry.after));
-  const strokes = change.strokes;
-  if (strokes === undefined || sameStrokes(board.strokes, strokes)) return { items };
-  return { items, strokes: { before: board.strokes, after: strokes } };
+  const step: Step = {
+    items: [...changes.values()].filter((entry) => !sameItem(entry.before, entry.after)),
+  };
+  const { strokes, data } = change;
+  if (strokes !== undefined && !sameStrokes(board.strokes, strokes)) {
+    step.strokes = { before: board.strokes, after: strokes };
+  }
+  if (data !== undefined && data.before !== data.after) step.data = data;
+  return step;
 }
 
 /** Adds a step for a new edit: the redo steps go, and only the last 100 steps are kept. */
 export function pushStep(history: History, step: Step): History {
   if (isEmptyStep(step)) return history;
   return { undo: [...history.undo, step].slice(-HISTORY_LIMIT), redo: [] };
+}
+
+/** Removes a step from both stacks, for a revert the files turned out not to allow. */
+export function dropStep(history: History, step: Step): History {
+  return {
+    undo: history.undo.filter((each) => each !== step),
+    redo: history.redo.filter((each) => each !== step),
+  };
 }
 
 /** The step an undo or redo would revert next. */
@@ -107,8 +140,17 @@ export interface Reverted {
   change: BoardEdit;
   /** The part of the step that was reverted. */
   applied: Step;
-  /** Paths of the files left alone because they changed since the step. */
+  /**
+   * Paths of the files left alone because they changed since the step. A data change is checked
+   * by the server when it is written instead (D24).
+   */
   skipped: string[];
+}
+
+/** A table edit reverted: the value it wrote is now the one expected. */
+function revertData(data: DataChange | undefined, direction: Direction): DataChange | undefined {
+  if (data === undefined || direction === 'redo') return data;
+  return { ...data, before: data.after, after: data.before };
 }
 
 function revertStrokes(board: Board, step: Step, direction: Direction) {
@@ -136,12 +178,12 @@ export function revert(board: Board, step: Step, direction: Direction): Reverted
   const deleted = targets.filter(({ item }) => item === undefined).map(({ id }) => id);
   const strokes = revertStrokes(board, step, direction);
   if (strokes.skipped) skipped.push(`${BOARD_DIR}/strokes.json`);
+  const appliedStep: Step = { items: applied };
+  if (strokes.applied !== undefined) appliedStep.strokes = strokes.applied;
+  if (step.data !== undefined) appliedStep.data = step.data;
   return {
-    change: { saved, deleted, strokes: strokes.strokes },
-    applied:
-      strokes.applied === undefined
-        ? { items: applied }
-        : { items: applied, strokes: strokes.applied },
+    change: { saved, deleted, strokes: strokes.strokes, data: revertData(step.data, direction) },
+    applied: appliedStep,
     skipped,
   };
 }
@@ -162,5 +204,5 @@ export function inWriteOrder(board: Board, change: BoardEdit): BoardEdit {
     (a, b) => rank(current.get(b)) - rank(current.get(a)),
   );
   const saved = (change.saved ?? []).toSorted((a, b) => rank(a) - rank(b));
-  return { saved, deleted, strokes: change.strokes };
+  return { saved, deleted, strokes: change.strokes, data: change.data };
 }

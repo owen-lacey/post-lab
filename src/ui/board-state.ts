@@ -22,8 +22,14 @@ export function applyEvent(board: Board, event: BoardEvent): Board {
   switch (event.type) {
     case 'item':
       return { ...board, items: withItem(board.items, event.item) };
-    case 'item-removed':
-      return { ...board, items: board.items.filter((item) => item.id !== event.id) };
+    case 'item-removed': {
+      const data = Object.entries(board.data).filter(([id]) => id !== event.id);
+      return {
+        ...board,
+        items: board.items.filter((item) => item.id !== event.id),
+        data: Object.fromEntries(data),
+      };
+    }
     case 'strokes':
       return { ...board, strokes: event.strokes };
     case 'outputs': {
@@ -31,6 +37,8 @@ export function applyEvent(board: Board, event: BoardEvent): Board {
       const listed = event.files.length === 0 ? [] : [[event.cellId, event.files] as const];
       return { ...board, outputs: Object.fromEntries([...others, ...listed]) };
     }
+    case 'data':
+      return { ...board, data: { ...board.data, [event.id]: event.file } };
     case 'problems':
       return { ...board, problems: event.problems };
   }

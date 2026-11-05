@@ -42,7 +42,7 @@ One board per host repo (D15). If `.post-lab/` is missing, the CLI asks before c
   outputs/<cell-id>/        # cell outputs, committed to git
 ```
 
-- Item types: note/sticky, text, shape, image, link embed, frame, connector, cell. IDs are short random strings.
+- Item types: note/sticky, text, shape, image, link embed, frame, connector, cell, data (a JSON file in the host repo, edited in place). IDs are short random strings.
 - Items inside a frame store `frame: <id>` and positions relative to it. Connectors are item files with `from`/`to`.
 - AI agents work on boards only by editing files; no CLI or MCP layer.
 

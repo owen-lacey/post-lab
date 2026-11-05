@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -40,6 +40,7 @@ describe('loadBoard', () => {
       strokes: { strokes: [] },
       problems: [],
       outputs: {},
+      data: {},
     });
   });
 
@@ -129,13 +130,84 @@ describe('loadBoard', () => {
   });
 });
 
+describe('data items', () => {
+  const dataItem = (src: string) =>
+    `---\ntype: data\nx: 0\ny: 0\nw: 400\nh: 300\nsrc: ${src}\n---\n`;
+  const carols =
+    '[\n  { "title": "Silent night", "deleted": false },\n  { "title": "Noel", "tune": "First" }\n]\n';
+
+  it('reads the bound file as columns in first-seen order and rows', async () => {
+    const result = await board({
+      '.post-lab/items/aaaa0001.md': dataItem('data/carols.json'),
+      '.post-lab/items/aaaa0002.md': dataItem('data/carols.json'),
+      'data/carols.json': carols,
+    });
+    const file = {
+      ok: true,
+      columns: ['title', 'deleted', 'tune'],
+      rows: [
+        { title: 'Silent night', deleted: false },
+        { title: 'Noel', tune: 'First' },
+      ],
+    };
+    expect(result.problems).toEqual([]);
+    expect(result.data).toEqual({ aaaa0001: file, aaaa0002: file });
+  });
+
+  it('shows a missing file, a folder, invalid JSON and other values in the item', async () => {
+    const result = await board({
+      '.post-lab/items/aaaa0001.md': dataItem('data/missing.json'),
+      '.post-lab/items/aaaa0002.md': dataItem('data/folder.json'),
+      '.post-lab/items/aaaa0003.md': dataItem('data/broken.json'),
+      '.post-lab/items/aaaa0004.md': dataItem('data/object.json'),
+      'data/folder.json/inner.txt': '',
+      'data/broken.json': '[{',
+      'data/object.json': '{"a": 1}',
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.items).toHaveLength(4);
+    expect(result.data).toEqual({
+      aaaa0001: { ok: false, message: 'No file at data/missing.json.' },
+      aaaa0002: { ok: false, message: 'data/folder.json is a folder.' },
+      aaaa0003: { ok: false, message: expect.stringMatching(/^Not valid JSON/) as string },
+      aaaa0004: { ok: false, message: 'Shows as a table, so it must be a JSON array of objects.' },
+    });
+  });
+
+  it('reports a src that resolves outside the repo, into .post-lab/ or into .git/', async () => {
+    const hostRoot = await makeHost({
+      '.post-lab/items/aaaa0001.md': dataItem('outside.json'),
+      '.post-lab/items/aaaa0002.md': dataItem('board.json'),
+      '.post-lab/items/aaaa0003.md': dataItem('git.json'),
+      '.post-lab/items/aaaa0004.md': dataItem('../escape.json'),
+      '.post-lab/items/aaaa0005.md': `---\ntype: connector\nfrom: aaaa0001\nto: aaaa0002\n---\n`,
+      '.git/config.json': '[]',
+    });
+    await writeFile(join(hostRoot, '..', 'secret.json'), '[]');
+    await symlink(join(hostRoot, '..', 'secret.json'), join(hostRoot, 'outside.json'));
+    await symlink(join(hostRoot, '.post-lab', 'strokes.json'), join(hostRoot, 'board.json'));
+    await writeFile(join(hostRoot, '.post-lab', 'strokes.json'), '{"strokes": []}');
+    await symlink(join(hostRoot, '.git', 'config.json'), join(hostRoot, 'git.json'));
+    const result = await loadBoard(hostRoot);
+    expect(result.items).toEqual([]);
+    expect(result.data).toEqual({});
+    expect(result.problems).toEqual([
+      { path: '.post-lab/items/aaaa0001.md', message: 'src: resolves outside the repo' },
+      { path: '.post-lab/items/aaaa0002.md', message: 'src: resolves into .post-lab/' },
+      { path: '.post-lab/items/aaaa0003.md', message: 'src: resolves into .git/' },
+      { path: '.post-lab/items/aaaa0004.md', message: expect.stringContaining('src') as string },
+      { path: '.post-lab/items/aaaa0005.md', message: 'from: no valid item has the ID aaaa0001.' },
+    ]);
+  });
+});
+
 describe('demo board', () => {
   const demo = fileURLToPath(new URL('../../examples/demo', import.meta.url));
 
   it('loads every item type, with only the two deliberately invalid files as problems', async () => {
     const result = await loadBoard(demo);
     expect(new Set(result.items.map((item) => item.type))).toEqual(
-      new Set(['note', 'text', 'shape', 'frame', 'image', 'link', 'cell', 'connector']),
+      new Set(['note', 'text', 'shape', 'frame', 'image', 'link', 'cell', 'data', 'connector']),
     );
     expect(result.problems.map((problem) => problem.path)).toEqual([
       '.post-lab/items/bad00001.md',

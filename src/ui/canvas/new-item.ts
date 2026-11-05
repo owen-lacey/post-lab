@@ -3,8 +3,8 @@ import type { Item } from '../../shared/schemas';
 import { isPlayable } from './playable';
 import type { ItemOf, PositionedItem } from './to-flow';
 
-/** The item types the toolbar creates (images arrive by paste or drop). */
-export type NewItemType = Exclude<PositionedItem['type'], 'image'>;
+/** The item types the toolbar creates (images arrive by paste or drop; data items by editing files). */
+export type NewItemType = Exclude<PositionedItem['type'], 'image' | 'data'>;
 
 export interface Size {
   w: number;

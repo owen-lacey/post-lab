@@ -1,3 +1,4 @@
+import type { DataFile } from './data';
 import type { Item, Strokes } from './schemas';
 
 /** The folder in the host repo that holds the board (D15). */
@@ -24,6 +25,8 @@ export interface Board {
   problems: Problem[];
   /** Output files per cell ID, sorted by name. */
   outputs: Record<string, OutputFile[]>;
+  /** The bound file per `data` item ID (D19). */
+  data: Record<string, DataFile>;
 }
 
 /** What `POST /api/cells/:id/run` returns. */
@@ -42,6 +45,7 @@ export type BoardEvent =
   | { type: 'item-removed'; id: string }
   | { type: 'strokes'; strokes: Strokes }
   | { type: 'outputs'; cellId: string; files: OutputFile[] }
+  | { type: 'data'; id: string; file: DataFile }
   | { type: 'problems'; problems: Problem[] };
 
 /** Every `BoardEvent` type, which is also its SSE event name. */
@@ -50,6 +54,7 @@ export const BOARD_EVENT_TYPES = [
   'item-removed',
   'strokes',
   'outputs',
+  'data',
   'problems',
 ] as const satisfies readonly BoardEvent['type'][];
 

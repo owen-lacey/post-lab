@@ -11,6 +11,7 @@ const CANONICAL: Record<string, string> = {
   image: '---\ntype: image\nx: 0\ny: 0\nw: 320\nh: 240\nsrc: assets/cover.png\n---\n',
   link: '---\ntype: link\nx: 0\ny: 0\nw: 320\nh: 200\nurl: https://example.com/post\npreview:\n  title: Example\n  description: A page\n  image: https://example.com/og.png\n---\nRead later\n',
   cell: '---\ntype: cell\nx: 120\ny: 340\nw: 480\nh: 360\ncommand: uv run analysis/churn.py | tee log.txt\ncwd: analysis\n---\nMonthly churn by cohort.\n',
+  data: '---\ntype: data\nx: 0\ny: 0\nw: 480\nh: 600\nframe: f0000001\nsrc: data/carols.json\n---\nCarols in the post.\n',
   connector: '---\ntype: connector\nfrom: abc12345\nto: def67890\n---\nleads to\n',
 };
 

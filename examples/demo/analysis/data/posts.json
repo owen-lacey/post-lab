@@ -1,0 +1,28 @@
+[
+  {
+    "title": "Why churn spikes in March",
+    "published": true,
+    "words": 1450,
+    "tags": ["churn", "cohorts"]
+  },
+  {
+    "title": "Pricing the pro plan",
+    "published": false,
+    "words": 900,
+    "tags": ["pricing"]
+  },
+  {
+    "title": "Signups by month",
+    "published": false,
+    "words": 620,
+    "tags": [],
+    "notes": null
+  },
+  {
+    "title": "What the free plan costs us",
+    "published": true,
+    "words": 2100,
+    "tags": ["pricing", "costs"],
+    "notes": "Needs a chart\nand a summary"
+  }
+]

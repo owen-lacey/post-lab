@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dataPatchSchema, type DataPatch } from '../shared/data';
 import {
   itemFrontmatterSchema,
   strokesSchema,
@@ -13,6 +14,8 @@ type Failure = { ok: false; message: string };
 export type ParsedItemRequest = { ok: true; frontmatter: ItemFrontmatter; body: string } | Failure;
 
 export type ParsedStrokesRequest = { ok: true; strokes: Strokes } | Failure;
+
+export type ParsedDataPatchRequest = { ok: true; patch: DataPatch } | Failure;
 
 function parseJson(text: string): { ok: true; json: unknown } | Failure {
   try {
@@ -41,4 +44,13 @@ export function parseStrokesRequest(text: string): ParsedStrokesRequest {
   const strokes = strokesSchema.safeParse(parsed.json);
   if (!strokes.success) return { ok: false, message: z.prettifyError(strokes.error) };
   return { ok: true, strokes: strokes.data };
+}
+
+/** Validates a `PATCH /api/data/:id` body: `{ row, key, expected, value }` (D22). */
+export function parseDataPatchRequest(text: string): ParsedDataPatchRequest {
+  const parsed = parseJson(text);
+  if (!parsed.ok) return parsed;
+  const patch = dataPatchSchema.safeParse(parsed.json);
+  if (!patch.success) return { ok: false, message: z.prettifyError(patch.error) };
+  return { ok: true, patch: patch.data };
 }

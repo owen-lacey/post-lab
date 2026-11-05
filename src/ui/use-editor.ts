@@ -1,10 +1,12 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { deleteRequest, errorMessage, putJson } from '@/lib/api';
+import { deleteRequest, errorMessage, HttpError, patchJson, putJson } from '@/lib/api';
 import type { Board, BoardEvent, ItemContent } from '../shared/board';
+import { withValue, type DataPatch } from '../shared/data';
 import { applyEvent } from './board-state';
 import {
   afterRevert,
+  dropStep,
   emptyHistory,
   inWriteOrder,
   nextStep,
@@ -12,6 +14,7 @@ import {
   recordStep,
   revert,
   type BoardEdit,
+  type DataChange,
   type Direction,
   type History,
 } from './history';
@@ -29,6 +32,39 @@ const NOTICE: Record<Direction, string> = {
   undo: 'Some of the change was not undone',
   redo: 'Some of the change was not redone',
 };
+
+type OnStale = (data: DataChange) => void;
+
+/** What the server says when a data item is gone or its value changed since (D22). */
+function isStale(error: unknown): boolean {
+  return error instanceof HttpError && (error.status === 404 || error.status === 409);
+}
+
+/**
+ * Sends a table edit. Undo and redo pass `onStale`, which takes over when the file no longer
+ * holds the value the step expects; any other failure goes to the usual error handling.
+ */
+async function patchData(data: DataChange, onStale?: OnStale): Promise<void> {
+  const patch: DataPatch = {
+    row: data.row,
+    key: data.key,
+    expected: data.before,
+    value: data.after,
+  };
+  try {
+    await patchJson(`/api/data/${data.id}`, patch);
+  } catch (error) {
+    if (onStale === undefined || !isStale(error)) throw error;
+    onStale(data);
+  }
+}
+
+/** The table as the edit leaves it; none when the board does not show the item's file. */
+function dataEvent(board: Board, data: DataChange): BoardEvent | undefined {
+  const file = board.data[data.id];
+  if (file === undefined) return undefined;
+  return { type: 'data', id: data.id, file: withValue(file, data.row, data.key, data.after) };
+}
 
 /**
  * Saves edits made on the canvas and keeps their undo history (in memory, per tab). Requests go
@@ -50,9 +86,11 @@ export function useEditor(
   }, [board]);
 
   const commit = useCallback(
-    (event: BoardEvent, request: () => Promise<void>) => {
-      latest.current = applyEvent(latest.current, event);
-      apply(event);
+    (event: BoardEvent | undefined, request: () => Promise<void>) => {
+      if (event !== undefined) {
+        latest.current = applyEvent(latest.current, event);
+        apply(event);
+      }
       queue.current = queue.current.then(request).catch((error: unknown) => {
         toast.error('Could not save the change', { description: errorMessage(error) });
         resync();
@@ -62,8 +100,8 @@ export function useEditor(
   );
 
   const write = useCallback(
-    (change: BoardEdit) => {
-      const { saved = [], deleted = [], strokes } = inWriteOrder(latest.current, change);
+    (change: BoardEdit, onStale?: OnStale) => {
+      const { saved = [], deleted = [], strokes, data } = inWriteOrder(latest.current, change);
       for (const id of deleted) {
         commit({ type: 'item-removed', id }, () => deleteRequest(`/api/items/${id}`));
       }
@@ -75,6 +113,9 @@ export function useEditor(
       }
       if (strokes !== undefined) {
         commit({ type: 'strokes', strokes }, () => putJson('/api/strokes', strokes));
+      }
+      if (data !== undefined) {
+        commit(dataEvent(latest.current, data), () => patchData(data, onStale));
       }
     },
     [commit],
@@ -94,14 +135,19 @@ export function useEditor(
       if (step === undefined) return;
       const { change, applied, skipped } = revert(latest.current, step, direction);
       history.current = afterRevert(history.current, direction, applied);
-      write(change);
-      if (skipped.length > 0) {
+      const notice = (paths: string[]) => {
         toast.warning(NOTICE[direction], {
-          description: `Changed since, so left as it is: ${skipped.join(', ')}`,
+          description: `Changed since, so left as it is: ${paths.join(', ')}`,
         });
-      }
+      };
+      write(change, (data) => {
+        history.current = dropStep(history.current, applied);
+        notice([data.src]);
+        resync();
+      });
+      if (skipped.length > 0) notice(skipped);
     },
-    [write],
+    [write, resync],
   );
 
   const undo = useCallback(() => {

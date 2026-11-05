@@ -18,8 +18,8 @@ function Ready({ repo, board, sync }: { repo: string; board: Board; sync: BoardS
   const { edit, undo, redo } = useEditor(board, sync.apply, sync.resync);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
   const context = useMemo(
-    () => ({ outputs: board.outputs, edit, undo, redo, editingId, setEditingId }),
-    [board.outputs, edit, undo, redo, editingId],
+    () => ({ outputs: board.outputs, data: board.data, edit, undo, redo, editingId, setEditingId }),
+    [board.outputs, board.data, edit, undo, redo, editingId],
   );
   return (
     <BoardContext value={context}>

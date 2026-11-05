@@ -131,6 +131,25 @@ export const cellSchema = z.strictObject({
   }),
 });
 
+/**
+ * A relative path to a `.json` file: no empty, `.` or `..` segments, and not under `.post-lab/`
+ * or `.git/` (in any letter case, as macOS file names ignore case).
+ */
+const DATA_PATH = /^(?!\.post-lab\/|\.git\/)(?:(?!\.\.?\/)[^/]+\/)*[^/]+\.json$/i;
+
+export const dataSchema = z.strictObject({
+  type: itemType('data'),
+  ...positioned,
+  ...inFrame,
+  src: z
+    .string()
+    .regex(DATA_PATH, 'must be a relative path to a .json file outside .post-lab/ and .git/')
+    .meta({
+      description:
+        'JSON file shown as a table, relative to the repo root, e.g. `data/carols.json`. It must hold an array of objects.',
+    }),
+});
+
 export const connectorSchema = z.strictObject({
   type: itemType('connector'),
   from: id('ID of the item the connector starts at.'),
@@ -146,6 +165,7 @@ export const ITEM_SCHEMAS = {
   image: imageSchema,
   link: linkSchema,
   cell: cellSchema,
+  data: dataSchema,
   connector: connectorSchema,
 } as const;
 
@@ -159,6 +179,7 @@ export const itemFrontmatterSchema = z.discriminatedUnion('type', [
   imageSchema,
   linkSchema,
   cellSchema,
+  dataSchema,
   connectorSchema,
 ]);
 

@@ -1,6 +1,7 @@
 import type { EdgeTypes, NodeTypes } from '@xyflow/react';
 import { CellNode } from './CellNode';
 import { ConnectorEdge } from './ConnectorEdge';
+import { DataNode } from './DataNode';
 import { FrameNode, ImageNode, LinkNode, NoteNode, ShapeNode, TextNode } from './nodes';
 import { StrokeNode } from './StrokeNode';
 import type { CanvasNode } from './to-flow';
@@ -14,6 +15,7 @@ export const nodeTypes = {
   image: ImageNode,
   link: LinkNode,
   cell: CellNode,
+  data: DataNode,
   stroke: StrokeNode,
 } satisfies Record<CanvasNode['type'], NodeTypes[string]>;
 

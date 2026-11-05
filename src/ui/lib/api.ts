@@ -1,9 +1,19 @@
+/** A request the server answered with an error status. */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, init);
   if (!response.ok) {
     const detail = (await response.text()).trim();
     const status = `${path} failed with ${String(response.status)}`;
-    throw new Error(detail === '' ? status : `${status}: ${detail}`);
+    throw new HttpError(response.status, detail === '' ? status : `${status}: ${detail}`);
   }
   return response;
 }
@@ -37,6 +47,14 @@ export async function postFile<T>(path: string, file: Blob): Promise<T> {
 export async function putJson(path: string, body: unknown): Promise<void> {
   await request(path, {
     method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function patchJson(path: string, body: unknown): Promise<void> {
+  await request(path, {
+    method: 'PATCH',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });

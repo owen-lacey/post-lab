@@ -4,6 +4,7 @@ import type { Item, Strokes } from '../shared/schemas';
 import { applyEvent } from './board-state';
 import {
   afterRevert,
+  dropStep,
   emptyHistory,
   HISTORY_LIMIT,
   inWriteOrder,
@@ -12,6 +13,7 @@ import {
   recordStep,
   revert,
   type BoardEdit,
+  type DataChange,
   type Direction,
   type History,
 } from './history';
@@ -46,6 +48,7 @@ const board = (items: Item[] = [], strokes: Strokes = drawing()): Board => ({
   strokes,
   problems: [],
   outputs: {},
+  data: {},
 });
 
 /** The board after an edit's writes, as the editor applies them. */
@@ -209,5 +212,45 @@ describe('history', () => {
     }
     expect(history.undo).toHaveLength(HISTORY_LIMIT);
     expect(history.undo[0]).toEqual(step('a0000005'));
+  });
+});
+
+describe('table edits', () => {
+  const tick: DataChange = {
+    id: 'd4ta0001',
+    src: 'data/carols.json',
+    row: 3,
+    key: 'deleted',
+    before: false,
+    after: true,
+  };
+
+  it('are one step holding the change', () => {
+    const step = recordStep(board(), { data: tick });
+    expect(step).toEqual({ items: [], data: tick });
+    expect(pushStep(emptyHistory, step).undo).toEqual([step]);
+  });
+
+  it('record nothing when the value does not change', () => {
+    expect(pushStep(emptyHistory, recordStep(board(), { data: { ...tick, after: false } }))).toBe(
+      emptyHistory,
+    );
+  });
+
+  it('undo writes the old value expecting the new one, and redo the reverse', () => {
+    const step = recordStep(board(), { data: tick });
+    const undone = revert(board(), step, 'undo');
+    expect(undone.change.data).toEqual({ ...tick, before: true, after: false });
+    expect(undone.applied).toEqual(step);
+    expect(undone.skipped).toEqual([]);
+    expect(revert(board(), undone.applied, 'redo').change.data).toEqual(tick);
+  });
+
+  it('a step the file no longer allows leaves both stacks', () => {
+    const step = recordStep(board(), { data: tick });
+    const other = recordStep(board(), { data: { ...tick, row: 4 } });
+    const undone = afterRevert({ undo: [other, step], redo: [] }, 'undo', step);
+    expect(undone).toEqual({ undo: [other], redo: [step] });
+    expect(dropStep(undone, step)).toEqual({ undo: [other], redo: [] });
   });
 });

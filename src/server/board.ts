@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { BOARD_DIR, type Board, type Problem } from '../shared/board';
 import { decodeItem } from '../shared/item-file';
 import { ID_PATTERN, strokesSchema, type Item, type Strokes } from '../shared/schemas';
+import type { DataFile } from '../shared/data';
+import { readDataFile, resolveDataPath } from './data';
 import { compare, isMissing } from './fs-utils';
 import { listOutputs } from './outputs';
 
@@ -93,6 +95,44 @@ function checkReferences(items: Item[]): Loaded<Item[]> {
   return { value: connected.value, problems: [...framed.problems, ...connected.problems] };
 }
 
+interface BoundFile {
+  id: string;
+  src: string;
+  path: string;
+}
+
+/** Data items whose `src` resolves somewhere it may not (D20) are dropped and reported. */
+async function checkDataPaths(hostRoot: string, items: Item[]) {
+  const kept: Item[] = [];
+  const problems: Problem[] = [];
+  const bound: BoundFile[] = [];
+  for (const item of items) {
+    if (item.type !== 'data') {
+      kept.push(item);
+      continue;
+    }
+    const resolved = await resolveDataPath(hostRoot, item.src);
+    if (!resolved.ok) {
+      problems.push({ path: itemPath(`${item.id}.md`), message: resolved.message });
+      continue;
+    }
+    kept.push(item);
+    bound.push({ id: item.id, src: item.src, path: resolved.path });
+  }
+  return { value: kept, problems, bound };
+}
+
+/** Reads every bound file once, however many data items bind it. */
+async function readData(bound: BoundFile[]): Promise<Record<string, DataFile>> {
+  const reads = new Map<string, Promise<DataFile>>();
+  const entries = bound.map(async ({ id, src, path }) => {
+    const read = reads.get(path) ?? readDataFile(path, src);
+    reads.set(path, read);
+    return [id, await read] as const;
+  });
+  return Object.fromEntries(await Promise.all(entries));
+}
+
 /** `strokes.json` is optional: a board without one has no strokes. */
 async function readStrokes(boardDir: string): Promise<Loaded<Strokes>> {
   const empty = { strokes: [] };
@@ -119,11 +159,16 @@ async function readStrokes(boardDir: string): Promise<Loaded<Strokes>> {
 export async function loadBoard(hostRoot: string): Promise<Board> {
   const boardDir = join(hostRoot, BOARD_DIR);
   const read = await readItems(boardDir);
-  const checked = checkReferences(read.value);
+  // Paths first, so a connector to a dropped data item is reported too.
+  const placed = await checkDataPaths(hostRoot, read.value);
+  const checked = checkReferences(placed.value);
+  const items = checked.value;
   const strokes = await readStrokes(boardDir);
-  const problems = [...read.problems, ...checked.problems, ...strokes.problems];
+  const problems = [...read.problems, ...placed.problems, ...checked.problems, ...strokes.problems];
   problems.sort((a, b) => compare(a.path, b.path));
-  const cellIds = checked.value.filter((item) => item.type === 'cell').map((item) => item.id);
+  const cellIds = items.filter((item) => item.type === 'cell').map((item) => item.id);
   const outputs = await listOutputs(boardDir, cellIds);
-  return { items: checked.value, strokes: strokes.value, problems, outputs };
+  const kept = new Set(items.map((item) => item.id));
+  const data = await readData(placed.bound.filter(({ id }) => kept.has(id)));
+  return { items, strokes: strokes.value, problems, outputs, data };
 }

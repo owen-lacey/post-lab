@@ -28,6 +28,7 @@
     "chokidar": "^6.0.0",
     "execa": "^10.2.1",
     "hono": "^4.13.14",
+    "jsonc-parser": "^3.3.1",
     "launch-editor": "2.14.2",
     "open": "^11.0.4",
     "open-graph-scraper": "^6.12.0",

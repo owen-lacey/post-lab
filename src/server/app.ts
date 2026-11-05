@@ -9,7 +9,7 @@ import { IMAGE_EXTENSIONS, imageExtension, MAX_IMAGE_BYTES } from '../shared/ima
 import { saveAsset } from './assets';
 import { createCellRunner, type CellItem } from './cells';
 import { openInEditor } from './editor';
-import { parseItemRequest, parseStrokesRequest } from './item-request';
+import { parseDataPatchRequest, parseItemRequest, parseStrokesRequest } from './item-request';
 import type { LinkPreviews } from './link-previews';
 import { originGuard } from './security';
 import type { BoardStore } from './store';
@@ -50,7 +50,7 @@ export function createApp(
       unsubscribe();
     }),
   );
-  app.use('/api/items/:id', async (c, next) => {
+  app.use('/api/:area{items|data}/:id', async (c, next) => {
     if (!ID_PATTERN.test(c.req.param('id'))) {
       return c.text(`Item IDs match ${ID_PATTERN.source}`, 400);
     }
@@ -67,6 +67,13 @@ export function createApp(
   app.delete('/api/items/:id', async (c) => {
     if (!(await store.deleteItem(c.req.param('id')))) return c.notFound();
     return c.body(null, 204);
+  });
+  app.patch('/api/data/:id', async (c) => {
+    const parsed = parseDataPatchRequest(await c.req.text());
+    if (!parsed.ok) return c.text(parsed.message, 400);
+    const result = await store.patchData(c.req.param('id'), parsed.patch);
+    if (result.status === 204) return c.body(null, 204);
+    return c.text(result.message, result.status);
   });
   app.put('/api/strokes', async (c) => {
     const parsed = parseStrokesRequest(await c.req.text());

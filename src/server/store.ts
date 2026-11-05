@@ -4,11 +4,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { watch, type FSWatcher } from 'chokidar';
 import writeFileAtomic from 'write-file-atomic';
 import { BOARD_DIR, type Board, type BoardEvent } from '../shared/board';
+import type { DataPatch } from '../shared/data';
 import { decodeItem, serializeItemFile } from '../shared/item-file';
 import { strokesSchema, type Item, type ItemFrontmatter, type Strokes } from '../shared/schemas';
 import { serializeStrokes } from '../shared/strokes-file';
 import { loadBoard } from './board';
 import { diffBoards } from './board-diff';
+import { boundPaths, patchDataFile, resolveDataPath, type DataItem } from './data';
 import { isMissing } from './fs-utils';
 
 /** How long the watcher waits for a burst of file events to settle before re-reading the board. */
@@ -21,6 +23,9 @@ const WATCH_CHECK_RETRY_MS = 100;
 const WATCH_CHECK_FILE = '.watch-check';
 
 export type BoardListener = (event: BoardEvent) => void;
+
+/** How a `PATCH /api/data/:id` went (D22). */
+export type PatchResult = { status: 204 } | { status: 404 | 409; message: string };
 
 /** The board as last read from disk or saved by the UI, kept current by a file watcher (D8). */
 export interface BoardStore {
@@ -41,6 +46,11 @@ export interface BoardStore {
   deleteItem: (id: string) => Promise<boolean>;
   /** Writes `strokes.json`. The UI already shows the strokes, so no event echoes them back. */
   putStrokes: (strokes: Strokes) => Promise<void>;
+  /**
+   * Changes one value in a data item's file. The UI already shows the change, so only other
+   * items bound to the same file are told.
+   */
+  patchData: (id: string, patch: DataPatch) => Promise<PatchResult>;
   close: () => Promise<void>;
 }
 
@@ -109,6 +119,7 @@ export async function openBoardStore(hostRoot: string): Promise<BoardStore> {
   const listeners = new Set<BoardListener>();
   const exclusive = createQueue();
   let timer: NodeJS.Timeout | undefined;
+  let watchedData = new Set<string>();
 
   const watcher = watch(boardDir, {
     ignoreInitial: true,
@@ -118,10 +129,21 @@ export async function openBoardStore(hostRoot: string): Promise<BoardStore> {
   await confirmWatching(watcher, checkFile);
   let snapshot: Board;
 
+  /** Watches the files data items bind, and no others (D23). */
+  async function watchDataFiles(): Promise<void> {
+    const wanted = await boundPaths(hostRoot, snapshot.items);
+    const added = [...wanted].filter((path) => !watchedData.has(path));
+    const dropped = [...watchedData].filter((path) => !wanted.has(path));
+    if (added.length > 0) watcher.add(added);
+    if (dropped.length > 0) watcher.unwatch(dropped);
+    watchedData = wanted;
+  }
+
   async function flush(): Promise<void> {
     const next = await loadBoard(hostRoot);
     const events = diffBoards(snapshot, next);
     snapshot = next;
+    await watchDataFiles();
     for (const event of events) publish(event);
   }
 
@@ -142,6 +164,7 @@ export async function openBoardStore(hostRoot: string): Promise<BoardStore> {
   });
   // Queued, so changes seen while it reads are re-read after it.
   snapshot = await exclusive(() => loadBoard(hostRoot));
+  await exclusive(watchDataFiles);
 
   const itemFile = (id: string) => join(boardDir, 'items', `${id}.md`);
 
@@ -156,6 +179,27 @@ export async function openBoardStore(hostRoot: string): Promise<BoardStore> {
 
   function publish(event: BoardEvent): void {
     for (const listener of listeners) listener(event);
+  }
+
+  /** Puts the patched file into the store, tells the other items bound to it, then writes it. */
+  async function patchData(id: string, patch: DataPatch): Promise<PatchResult> {
+    const item = snapshot.items.find(
+      (each): each is DataItem => each.id === id && each.type === 'data',
+    );
+    if (item === undefined) return { status: 404, message: `No data item has the ID ${id}.` };
+    const resolved = await resolveDataPath(hostRoot, item.src);
+    if (!resolved.ok) return { status: 409, message: resolved.message };
+    const patched = await patchDataFile(resolved.path, item.src, patch);
+    if (!patched.ok) return { status: 409, message: patched.message };
+    const bound = snapshot.items.filter((each) => each.type === 'data' && each.src === item.src);
+    const data = { ...snapshot.data };
+    for (const each of bound) data[each.id] = patched.file;
+    snapshot = { ...snapshot, data };
+    for (const each of bound) {
+      if (each.id !== id) publish({ type: 'data', id: each.id, file: patched.file });
+    }
+    await writeFileAtomic(resolved.path, patched.text);
+    return { status: 204 };
   }
 
   return {
@@ -194,6 +238,7 @@ export async function openBoardStore(hostRoot: string): Promise<BoardStore> {
         snapshot = { ...snapshot, strokes: strokesSchema.parse(JSON.parse(text)) };
         await writeFileAtomic(join(boardDir, 'strokes.json'), text);
       }),
+    patchData: (id, patch) => exclusive(() => patchData(id, patch)),
     close: async () => {
       clearTimeout(timer);
       listeners.clear();

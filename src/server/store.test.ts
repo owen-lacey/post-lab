@@ -1,6 +1,7 @@
 import { mkdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import writeFileAtomic from 'write-file-atomic';
 import type { BoardEvent } from '../shared/board';
 import { openBoardStore, type BoardStore } from './store';
 import { makeHost } from './test-helpers';
@@ -193,6 +194,101 @@ describe('board store', () => {
     expect(store.board().items.map((item) => item.id)).not.toContain('c3ll0001');
     await settle();
     expect(events).toEqual([]);
+  });
+
+  describe('data files', () => {
+    const DATA = (src: string) =>
+      `---\ntype: data\nx: 0\ny: 700\nw: 300\nh: 200\nsrc: ${src}\n---\n`;
+    const CAROLS = '[\n  {\n    "title": "Noel",\n    "deleted": false\n  }\n]\n';
+    const carols = (deleted: boolean) => ({
+      ok: true as const,
+      columns: ['title', 'deleted'],
+      rows: [{ title: 'Noel', deleted }],
+    });
+    const hostFile = (relative: string) => join(hostRoot, relative);
+
+    beforeEach(async () => {
+      await mkdir(hostFile('data'));
+      await writeFile(hostFile('data/carols.json'), CAROLS);
+      await writeFile(path('items/d4ta0001.md'), DATA('data/carols.json'));
+      await writeFile(path('items/d4ta0002.md'), DATA('data/carols.json'));
+      await vi.waitFor(() => {
+        expect(store.board().data.d4ta0002).toEqual(carols(false));
+      }, 1000);
+      events = [];
+    });
+
+    it('sends a bound file changed on disk', async () => {
+      await writeFile(hostFile('data/carols.json'), CAROLS.replace('false', 'true'));
+      await waitForEvents([
+        { type: 'data', id: 'd4ta0001', file: carols(true) },
+        { type: 'data', id: 'd4ta0002', file: carols(true) },
+      ]);
+    });
+
+    it('keeps watching a bound file after it is replaced', async () => {
+      await writeFileAtomic(hostFile('data/carols.json'), CAROLS.replace('false', 'true'));
+      await waitForEvents([
+        { type: 'data', id: 'd4ta0001', file: carols(true) },
+        { type: 'data', id: 'd4ta0002', file: carols(true) },
+      ]);
+      events = [];
+      await writeFileAtomic(hostFile('data/carols.json'), CAROLS);
+      await waitForEvents([
+        { type: 'data', id: 'd4ta0001', file: carols(false) },
+        { type: 'data', id: 'd4ta0002', file: carols(false) },
+      ]);
+    });
+
+    it('sees a bound file created after it was missing', async () => {
+      await writeFile(path('items/d4ta0003.md'), DATA('data/later.json'));
+      await vi.waitFor(() => {
+        expect(store.board().data.d4ta0003).toMatchObject({ ok: false });
+      }, 1000);
+      events = [];
+      await writeFile(hostFile('data/later.json'), '[{"a": 1}]');
+      await waitForEvents([
+        {
+          type: 'data',
+          id: 'd4ta0003',
+          file: { ok: true as const, columns: ['a'], rows: [{ a: 1 }] },
+        },
+      ]);
+    });
+
+    it('patches one value, tells only the other bound items and does not echo', async () => {
+      const result = await store.patchData('d4ta0001', {
+        row: 0,
+        key: 'deleted',
+        expected: false,
+        value: true,
+      });
+      expect(result).toEqual({ status: 204 });
+      expect(await readFile(hostFile('data/carols.json'), 'utf8')).toBe(
+        CAROLS.replace('false', 'true'),
+      );
+      expect(events).toEqual([{ type: 'data', id: 'd4ta0002', file: carols(true) }]);
+      await settle();
+      expect(events).toHaveLength(1);
+    });
+
+    it('refuses a patch whose expected value is out of date, or for no data item', async () => {
+      const stale = await store.patchData('d4ta0001', {
+        row: 0,
+        key: 'deleted',
+        expected: true,
+        value: false,
+      });
+      expect(stale).toEqual({ status: 409, message: 'Row 1 deleted is now false, not true.' });
+      const missing = await store.patchData('c3ll0001', {
+        row: 0,
+        key: 'deleted',
+        expected: false,
+        value: true,
+      });
+      expect(missing.status).toBe(404);
+      expect(await readFile(hostFile('data/carols.json'), 'utf8')).toBe(CAROLS);
+    });
   });
 });
 

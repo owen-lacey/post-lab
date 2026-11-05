@@ -18,6 +18,7 @@ const board = (overrides: Partial<Board> = {}): Board => ({
   strokes: { strokes: [] },
   problems: [],
   outputs: {},
+  data: {},
   ...overrides,
 });
 
@@ -60,5 +61,18 @@ describe('diffBoards', () => {
       { type: 'strokes', strokes },
       { type: 'problems', problems },
     ]);
+  });
+
+  it('reports data files whose content changed, and nothing for removed ones', () => {
+    const rows = (deleted: boolean) => ({
+      ok: true as const,
+      columns: ['title', 'deleted'],
+      rows: [{ title: 'Silent night', deleted }],
+    });
+    const prev = board({
+      data: { aaaa0001: rows(false), aaaa0002: rows(false), aaaa0003: rows(false) },
+    });
+    const next = board({ data: { aaaa0001: rows(false), aaaa0002: rows(true) } });
+    expect(diffBoards(prev, next)).toEqual([{ type: 'data', id: 'aaaa0002', file: rows(true) }]);
   });
 });

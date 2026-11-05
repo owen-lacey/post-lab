@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openInEditor } from './editor';
@@ -126,6 +126,129 @@ describe('board API', () => {
       expect((await del()).status).toBe(204);
       await expect(readFile(itemPath('n0te0001'))).rejects.toThrow();
       expect((await del()).status).toBe(404);
+    });
+  });
+
+  describe('editing data files', () => {
+    const CAROLS =
+      '[\n  {\n    "title": "Angels we have heard on high",\n    "deleted": false\n  },\n  {\n    "title": "Noel",\n    "tune": "First",\n    "verses": 6,\n    "deleted": false\n  }\n]\n';
+    const DATA = '---\ntype: data\nx: 0\ny: 0\nw: 480\nh: 600\nsrc: data/carols.json\n---\n';
+    const carolsPath = () => join(hostRoot, 'data/carols.json');
+    const origin = () => `http://127.0.0.1:${String(port)}`;
+    const patch = (
+      id: string,
+      body: unknown,
+      headers: Record<string, string> = { origin: origin() },
+    ) => send(port, `/api/data/${id}`, { method: 'PATCH', headers, body: JSON.stringify(body) });
+
+    beforeEach(async () => {
+      await mkdir(join(hostRoot, 'data'));
+      await writeFile(carolsPath(), CAROLS);
+      await writeFile(join(hostRoot, '.post-lab/items/d4ta0001.md'), DATA);
+      await vi.waitFor(async () => {
+        const board = JSON.parse((await send(port, '/api/board')).body) as {
+          data: Record<string, unknown>;
+        };
+        expect(board.data.d4ta0001).toMatchObject({ ok: true });
+      });
+    });
+
+    it('changes only the edited value, byte for byte', async () => {
+      const ticked = await patch('d4ta0001', {
+        row: 1,
+        key: 'deleted',
+        expected: false,
+        value: true,
+      });
+      expect(ticked.status).toBe(204);
+      const renamed = await patch('d4ta0001', {
+        row: 1,
+        key: 'title',
+        expected: 'Noel',
+        value: 'The first Noel',
+      });
+      expect(renamed.status).toBe(204);
+      const counted = await patch('d4ta0001', { row: 1, key: 'verses', expected: 6, value: 4.5 });
+      expect(counted.status).toBe(204);
+      expect(await readFile(carolsPath(), 'utf8')).toBe(
+        CAROLS.replace('"Noel"', '"The first Noel"')
+          .replace('"verses": 6', '"verses": 4.5')
+          .replace('"deleted": false\n  }\n]', '"deleted": true\n  }\n]'),
+      );
+      const board = JSON.parse((await send(port, '/api/board')).body) as {
+        data: Record<string, { rows: unknown[] }>;
+      };
+      expect(board.data.d4ta0001?.rows[1]).toEqual({
+        title: 'The first Noel',
+        tune: 'First',
+        verses: 4.5,
+        deleted: true,
+      });
+    });
+
+    it('rejects bad bodies', async () => {
+      const bodies = [
+        { row: 0, key: 'deleted', expected: false, value: 'true' },
+        { row: 0, key: 'title', expected: 'Noel', value: 'two\nlines' },
+        { row: 0, key: 'verses', expected: 6, value: 'many' },
+        { row: -1, key: 'deleted', expected: false, value: true },
+        { row: 0, key: 'deleted', value: true },
+        { row: 0, key: 'deleted', expected: null, value: true },
+      ];
+      for (const body of bodies)
+        expect([body, (await patch('d4ta0001', body)).status]).toEqual([body, 400]);
+      expect((await patch('NOT-AN-ID', bodies[0])).status).toBe(400);
+      expect(await readFile(carolsPath(), 'utf8')).toBe(CAROLS);
+    });
+
+    it('answers 404 for an item that is not a valid data item', async () => {
+      const body = { row: 0, key: 'deleted', expected: false, value: true };
+      expect((await patch('zzzz9999', body)).status).toBe(404);
+      expect((await patch('aaaa0001', body)).status).toBe(404);
+    });
+
+    it('answers 409 when the value changed on disk, the rows moved or the file broke', async () => {
+      const body = { row: 0, key: 'deleted', expected: false, value: true };
+      await writeFile(carolsPath(), CAROLS.replace('false', 'true'));
+      const changed = await patch('d4ta0001', body);
+      expect(changed).toMatchObject({ status: 409, body: 'Row 1 deleted is now true, not false.' });
+
+      const reordered = '[{"title": "Noel"}, {"title": "Angels we have heard on high"}]';
+      await writeFile(carolsPath(), reordered);
+      const moved = await patch('d4ta0001', {
+        row: 0,
+        key: 'title',
+        expected: 'Angels we have heard on high',
+        value: 'x',
+      });
+      expect(moved.status).toBe(409);
+      expect(await readFile(carolsPath(), 'utf8')).toBe(reordered);
+
+      await writeFile(carolsPath(), '{');
+      expect((await patch('d4ta0001', body)).status).toBe(409);
+      await unlink(carolsPath());
+      expect(await patch('d4ta0001', body)).toMatchObject({
+        status: 409,
+        body: 'No file at data/carols.json.',
+      });
+    });
+
+    it('rejects edits without post-lab’s own origin or host', async () => {
+      const body = { row: 0, key: 'deleted', expected: false, value: true };
+      const origins: Record<string, string>[] = [
+        {},
+        { origin: 'http://evil.example' },
+        { origin: 'null' },
+      ];
+      for (const headers of origins) {
+        expect([headers, (await patch('d4ta0001', body, headers)).status]).toEqual([headers, 403]);
+      }
+      const host = await patch('d4ta0001', body, {
+        origin: origin(),
+        host: `evil.example:${String(port)}`,
+      });
+      expect(host.status).toBe(403);
+      expect(await readFile(carolsPath(), 'utf8')).toBe(CAROLS);
     });
   });
 
