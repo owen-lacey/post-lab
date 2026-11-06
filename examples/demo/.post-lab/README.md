@@ -27,6 +27,12 @@ This folder is the post-lab board for this repo: a canvas of notes, text, shapes
 - Connectors are lines between two items, named by ID in `from` and `to`. They have no position.
 - Style tokens: `color` is one of `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`; `size` is one of `s`, `m`, `l`; `align` is one of `left`, `center`, `right`.
 
+## Placing items
+
+- Items do not overlap, except that an item in a frame lies inside the frame. Before adding items, read the `x`, `y`, `w` and `h` of the items already there and put new ones in empty space, about 40 pixels from their neighbours.
+- A cell grows taller than its `h` to fit its outputs, so the space below it may be taken. Place new items beside a cell, or well below it.
+- When an item file appears while post-lab is open and the new item overlaps another, post-lab moves it to the nearest free space and rewrites its `x` and `y`. Items added together move together, keeping their layout. Re-read a file before editing it again. Items that were already on the board are never moved.
+
 ## Example
 
 A note, `items/n0te0001.md`:

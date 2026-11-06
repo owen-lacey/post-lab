@@ -1,6 +1,6 @@
 # post-lab requirements
 
-Status: requirements questions resolved as D1–D5; solution decisions D6 onwards (2026-10-27); D15 (one board, `.post-lab/`) added 2026-11-02. Collected from `CLAUDE.md`, `next-session.md` and the discussion that aborted `docs/plan.md`. Lists **what** post-lab must do, not how.
+Status: requirements questions resolved as D1–D5; solution decisions D6 onwards (2026-10-27); D15 (one board, `.post-lab/`) added 2026-11-02; R43 and D26 (placing agent-added items) added 2026-11-06. Collected from `CLAUDE.md`, `next-session.md` and the discussion that aborted `docs/plan.md`. Lists **what** post-lab must do, not how.
 ## Purpose
 
 - R1. A labs tool for storyboarding and data analysis for blog posts.
@@ -48,6 +48,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - R24. AI agents work on boards only by editing files. There is no post-lab CLI for editing boards and no MCP server.
 - R25. The host repo contains a short guide explaining the file format so agents can edit boards correctly.
 - R34. Agents find the board and its guide without being told where they are (D16).
+- R43. Items an agent adds do not land on top of other items, including cells that have grown to fit their outputs (D26).
 
 ## Distribution and environment
 
@@ -163,3 +164,8 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 
 - D25. Viewport across refreshes (2026-11-05). **Decision: the board's pan and zoom live in the URL hash as `#x,y,zoom`, rewritten with `history.replaceState` when a pan or zoom ends. On load a valid hash sets the viewport; without one the board fits its items to the screen.**
   - Rationale: R42 without persisting anything outside the host repo (hard requirement): the hash survives a refresh, writes no file, and adds no browser history entries. Rejected: localStorage/sessionStorage (browser state outside the repo), a file in `.post-lab/` (per-viewer noise in git).
+
+- D26. Placing items agents add (2026-11-06). **Decision: the guide tells agents to place new items in empty space about 40 pixels from their neighbours, and that cells grow taller than `h`. In addition, when an open board receives an item file it has not seen before (an `item` event for a new ID, so never one this tab created), it waits until React Flow has measured every item, then checks the new item against the items in the same scope (top level, or the same frame) at their rendered sizes. New items that overlap an item already on the board move together, as one group, to the nearest position where their bounding box keeps 40 pixels from every item; new items that still overlap each other then move one at a time to the nearest free position. Ties go right, then down. The move is saved like a drag: one undo step, so Cmd+Z puts the items back where the agent wrote them. Items already on the board are never moved, and an item that only comes within 40 pixels of another is left alone.**
+  - Rationale: the guide alone cannot fix it, because an agent sees only stored sizes, and a cell is drawn at least `h` tall but grows with its outputs. Only the UI knows rendered sizes, so the UI places the item. Moving a group as one keeps an agent's layout (a row of notes, a frame and its children) intact. Limiting the check to new files keeps post-lab from rearranging anything the user placed, and undo is the way to keep an overlap on purpose.
+  - Each open tab places arrivals on its own; tabs showing the same board compute the same positions, so they write the same values. Items written while no board is open are not moved.
+  - Rejected: placing on the server (it knows only stored sizes, so grown cells would still be covered), re-checking items an agent edits (would move items the user placed), pushing items down when a cell grows after a run (moves items the user placed; can be its own decision).

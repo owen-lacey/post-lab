@@ -23,7 +23,7 @@ function Ready({ repo, board, sync }: { repo: string; board: Board; sync: BoardS
   );
   return (
     <BoardContext value={context}>
-      <BoardView repo={repo} board={board} />
+      <BoardView repo={repo} board={board} arrived={sync.arrived} placed={sync.placed} />
     </BoardContext>
   );
 }

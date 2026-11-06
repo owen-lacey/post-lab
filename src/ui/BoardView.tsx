@@ -36,6 +36,7 @@ import {
   type ItemNode,
   type PositionedItem,
 } from './canvas/to-flow';
+import { useArrivals } from './canvas/use-arrivals';
 import { useClipboard } from './canvas/use-clipboard';
 import { useDrawing } from './canvas/use-drawing';
 import { useImageDrop } from './canvas/use-image-drop';
@@ -109,13 +110,22 @@ function usePlacement(nodes: ItemNode[], onPlace: (item: PositionedItem) => void
   return { pending, setPending, place };
 }
 
-function Canvas({ repo, board }: { repo: string; board: Board }) {
+interface CanvasProps {
+  repo: string;
+  board: Board;
+  /** Items that appeared on disk, not yet checked for overlaps (D26). */
+  arrived: string[];
+  placed: (ids: string[]) => void;
+}
+
+function Canvas({ repo, board, arrived, placed }: CanvasProps) {
   const { edit, undo, redo, setEditingId } = useBoard();
   const { nodes, edges, onNodesChange, onEdgesChange, selectOnCreate } = useFlowState(board);
   const itemNodes = nodes.filter(isItemNode);
   const drawTool = useDrawing();
   const [startViewport] = useState(() => parseViewportHash(window.location.hash));
   useUndoKeys(undo, redo);
+  useArrivals(nodes, arrived, placed);
 
   /** Where each dragged item landed, moved into or out of a frame; unmoved items are left out. */
   const placeDraggedItems = (dragged: ItemNode[]): PositionedItem[] => {
@@ -256,7 +266,7 @@ function Canvas({ repo, board }: { repo: string; board: Board }) {
 }
 
 /** The board: pan, zoom and edit. Every edit is saved to the item's file. */
-export function BoardView(props: { repo: string; board: Board }) {
+export function BoardView(props: CanvasProps) {
   return (
     <ReactFlowProvider>
       <Canvas {...props} />

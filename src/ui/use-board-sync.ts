@@ -7,8 +7,12 @@ export interface BoardSync {
   board: Board | undefined;
   /** Why the board could not be fetched, if it could not. */
   error: unknown;
+  /** Positioned items that appeared on disk while the board was open, not yet placed (D26). */
+  arrived: string[];
   /** Applies a change made in this UI before it is saved. */
   apply: (event: BoardEvent) => void;
+  /** Marks arrived items as placed. */
+  placed: (ids: string[]) => void;
   /** Fetches the whole board again (disk is the truth). */
   resync: () => void;
 }
@@ -37,7 +41,8 @@ export function useBoardSync(): BoardSync {
   useEffect(() => {
     const source = new EventSource('/api/events');
     const onEvent = (message: MessageEvent<string>) => {
-      dispatch({ type: 'event', event: JSON.parse(message.data) as BoardEvent });
+      const event = JSON.parse(message.data) as BoardEvent;
+      dispatch({ type: 'event', event, streamed: true });
     };
     source.addEventListener('open', resync);
     for (const type of BOARD_EVENT_TYPES) source.addEventListener(type, onEvent);
@@ -47,8 +52,12 @@ export function useBoardSync(): BoardSync {
   }, [resync]);
 
   const apply = useCallback((event: BoardEvent) => {
-    dispatch({ type: 'event', event });
+    dispatch({ type: 'event', event, streamed: false });
   }, []);
 
-  return { board: state.board, error, apply, resync };
+  const placed = useCallback((ids: string[]) => {
+    dispatch({ type: 'placed', ids });
+  }, []);
+
+  return { board: state.board, error, arrived: state.arrived, apply, placed, resync };
 }

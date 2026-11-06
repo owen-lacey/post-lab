@@ -4,6 +4,9 @@ import type { Item, Strokes } from './schemas';
 /** The folder in the host repo that holds the board (D15). */
 export const BOARD_DIR = '.post-lab';
 
+/** Pixels between an item post-lab moves off others and its new neighbours (D26). */
+export const ITEM_GAP = 40;
+
 /** A file that could not be shown, with what is wrong with it. */
 export interface Problem {
   /** Path relative to the host repo root. */
