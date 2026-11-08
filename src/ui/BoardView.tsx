@@ -230,6 +230,7 @@ function Canvas({ repo, board, arrived, placed }: CanvasProps) {
       panOnScroll
       deleteKeyCode={['Backspace', 'Delete']}
       zoomOnDoubleClick={false}
+      minZoom={0.1}
       defaultViewport={startViewport}
       fitView={startViewport === undefined}
       onMoveEnd={(_event, viewport) => {
