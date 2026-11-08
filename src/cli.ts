@@ -5,17 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import open from 'open';
 import { boardExists, createBoard, SKILL_PATH, writeGuide, writeSkill } from './server/host';
+import { choosePort, PORT_ENV } from './server/port';
 import { startServer } from './server/start';
-
-const DEFAULT_PORT = 4870;
-
-function parsePort(value: string): number {
-  const port = Number(value);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(`--port must be a whole number from 1 to 65535, got "${value}".`);
-  }
-  return port;
-}
 
 function isAddressInUse(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE';
@@ -63,11 +54,11 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     allowNegative: true,
     options: {
-      port: { type: 'string', default: String(DEFAULT_PORT) },
+      port: { type: 'string' },
       open: { type: 'boolean', default: true },
     },
   });
-  const port = parsePort(values.port);
+  const port = choosePort(values.port, process.env);
   const hostRoot = process.cwd();
   if (!(await withConfirm((confirm) => prepareBoard(hostRoot, confirm)))) {
     console.log('No board created.');
@@ -87,7 +78,9 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   if (isAddressInUse(error)) {
-    console.error('post-lab: that port is already in use. Pass --port to choose another.');
+    console.error(
+      `post-lab: that port is already in use. Pass --port or set ${PORT_ENV} to choose another.`,
+    );
   } else {
     console.error(`post-lab: ${error instanceof Error ? error.message : String(error)}`);
   }

@@ -61,4 +61,10 @@ describe('agent guide', () => {
     expect(guide).toContain('`purple`');
     expect(guide).toContain('one of `rectangle`, `ellipse`, `diamond`');
   });
+
+  it('explains how to link to items on the default or configured port', () => {
+    expect(guide).toContain('http://127.0.0.1:<port>/?item=<id>');
+    expect(guide).toContain('`POST_LAB_PORT`');
+    expect(guide).toContain('otherwise `4870`');
+  });
 });

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ITEM_GAP } from '../shared/board';
 import { ALIGNS, COLORS, SIZES } from '../shared/palette';
 import { ITEM_SCHEMAS, type ItemType } from '../shared/schemas';
+import { DEFAULT_PORT, PORT_ENV } from './port';
 
 type JsonSchema = z.core.JSONSchema.JSONSchema;
 
@@ -142,6 +143,12 @@ shows
 - A \`data\` item shows a JSON file from the repo as a table. \`src\` is its path relative to the repo root, e.g. \`data/carols.json\`; it cannot be outside the repo or inside \`.post-lab/\` or \`.git/\`.
 - The file must hold a JSON array of objects. Columns are the keys in first-seen order. A missing or invalid file shows its error inside the item.
 - post-lab edits the file in place, one value at a time, when someone changes a value in the table: booleans by checkbox, strings and numbers by typing. Nothing else in the file changes, so other scripts keep reading the same file.
+
+## Linking to items
+
+- \`http://127.0.0.1:<port>/?item=<id>\` opens the board zoomed to that item, with it selected. List several IDs with commas, e.g. \`?item=n0te0001,c3ll0001\`, to show them together. A connector's ID shows the two items it joins.
+- \`<port>\` is the value of the \`${PORT_ENV}\` environment variable if it is set, otherwise \`${String(DEFAULT_PORT)}\`.
+- After adding or changing items, give the user a link to them.
 
 ## Field reference`;
 

@@ -1,6 +1,6 @@
 # post-lab requirements
 
-Status: requirements questions resolved as D1–D5; solution decisions D6 onwards (2026-10-27); D15 (one board, `.post-lab/`) added 2026-11-02; R36–R41 and D19–D24 (editable data files) added 2026-11-05; R43 and D26 (placing agent-added items) added 2026-11-06. Collected from `CLAUDE.md`, `next-session.md` and the discussion that aborted `docs/plan.md`. Lists **what** post-lab must do, not how.
+Status: requirements questions resolved as D1–D5; solution decisions D6 onwards (2026-10-27); D15 (one board, `.post-lab/`) added 2026-11-02; R36–R41 and D19–D24 (editable data files) added 2026-11-05; R43 and D26 (placing agent-added items) added 2026-11-06; R44 and D27 (links to items) added 2026-11-06. Collected from `CLAUDE.md`, `next-session.md` and the discussion that aborted `docs/plan.md`. Lists **what** post-lab must do, not how.
 ## Purpose
 
 - R1. A labs tool for storyboarding and data analysis for blog posts.
@@ -58,6 +58,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
 - R25. The host repo contains a short guide explaining the file format so agents can edit boards correctly.
 - R34. Agents find the board and its guide without being told where they are (D16).
 - R43. Items an agent adds do not land on top of other items, including cells that have grown to fit their outputs (D26).
+- R44. A link can open the board at given items, so an agent can point the user at what it added or changed. The link stays the same across launches (D27).
 
 ## Distribution and environment
 
@@ -201,3 +202,7 @@ Status: requirements questions resolved as D1–D5; solution decisions D6 onward
   - Rationale: the guide alone cannot fix it, because an agent sees only stored sizes, and a cell is drawn at least `h` tall but grows with its outputs. Only the UI knows rendered sizes, so the UI places the item. Moving a group as one keeps an agent's layout (a row of notes, a frame and its children) intact. Limiting the check to new files keeps post-lab from rearranging anything the user placed, and undo is the way to keep an overlap on purpose.
   - Each open tab places arrivals on its own; tabs showing the same board compute the same positions, so they write the same values. Items written while no board is open are not moved.
   - Rejected: placing on the server (it knows only stored sizes, so grown cells would still be covered), re-checking items an agent edits (would move items the user placed), pushing items down when a cell grows after a run (moves items the user placed; can be its own decision).
+
+- D27. Links to items (2026-11-06). **Decision: `?item=<id>` opens the board fitted to that item (at most 100% zoom) with it selected; `?item=<id>,<id>` does the same for several, and a connector's ID stands for the two items it joins. The link wins over D25's hash. Once fitted, the URL is rewritten with `history.replaceState` to the path plus the viewport hash, so a refresh keeps the current view (R42) instead of jumping back. IDs not on the board are named in a notice; if none are, the board fits all its items. The port comes from `--port`, else the `POST_LAB_PORT` environment variable, else 4870, and the guide tells agents to build links from `POST_LAB_PORT` or 4870.**
+  - Rationale: agents create items by ID (R24), so an ID is all a link needs. An environment variable set in the user's shell profile keeps the port, and so the links, stable without post-lab persisting anything outside the host repo (hard requirement): post-lab only reads it.
+  - Rejected: writing the running URL into the guide on launch (the guide is committed, so a port change shows up in git), the link in the hash (collides with D25's `#x,y,zoom`).

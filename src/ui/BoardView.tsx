@@ -40,6 +40,7 @@ import { useArrivals } from './canvas/use-arrivals';
 import { useClipboard } from './canvas/use-clipboard';
 import { useDrawing } from './canvas/use-drawing';
 import { useImageDrop } from './canvas/use-image-drop';
+import { useItemLink } from './canvas/use-item-link';
 import { formatViewportHash, parseViewportHash } from './canvas/viewport-hash';
 import { ProblemsPanel } from './ProblemsPanel';
 import { CreateToolbar, type PendingItem } from './toolbar/CreateToolbar';
@@ -124,6 +125,7 @@ function Canvas({ repo, board, arrived, placed }: CanvasProps) {
   const itemNodes = nodes.filter(isItemNode);
   const drawTool = useDrawing();
   const [startViewport] = useState(() => parseViewportHash(window.location.hash));
+  const linked = useItemLink(nodes, edges, onNodesChange);
   useUndoKeys(undo, redo);
   useArrivals(nodes, arrived, placed);
 
@@ -231,8 +233,8 @@ function Canvas({ repo, board, arrived, placed }: CanvasProps) {
       deleteKeyCode={['Backspace', 'Delete']}
       zoomOnDoubleClick={false}
       minZoom={0.1}
-      defaultViewport={startViewport}
-      fitView={startViewport === undefined}
+      defaultViewport={linked ? undefined : startViewport}
+      fitView={!linked && startViewport === undefined}
       onMoveEnd={(_event, viewport) => {
         history.replaceState(null, '', formatViewportHash(viewport));
       }}
