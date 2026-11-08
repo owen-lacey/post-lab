@@ -25,12 +25,18 @@ How post-lab v1 is built. `docs/requirements.md` says what post-lab must do and 
 | Saves | `PUT /api/items/:id` takes the item's frontmatter fields plus `body` as JSON (ID in the URL; 400 with the zod message if invalid) and writes the file; `DELETE` removes it (404 if missing). The UI applies each edit at once, sends requests one at a time in order, and reloads the board if one fails. |
 | UI sync | The UI opens `/api/events` and fetches `/api/board` on every (re)connect; events that arrive during the fetch are replayed after it. |
 | Renderer details | `.jpeg` renders as an image alongside D12's `.jpg`. CSV/JSON tables paginate; JSON that isn't an array of objects shows an error. Markdown uses GitHub flavour (remark-gfm) and Tailwind Typography; relative links and `data.url`s in `.vl.json` specs resolve against the cell's output folder. Vega, markdown and table renderers are lazy-loaded chunks. |
+| Data files | For each valid `data` item, the board re-read (Board store) reads `src` from the host root. `GET /api/board` includes `data`: per data item ID, `{ ok: true, columns, rows }` (columns in first-seen order, rows as parsed JSON) or `{ ok: false, message }` for a missing file, a folder, invalid JSON or a value that is not an array of objects (D20). Several data items may bind the same file. Changed content reaches the UI as a `data` event per item. |
+| Data `src` check | The schema rejects anything but a relative `.json` path without empty, `.` or `..` segments and not under `.post-lab/` or `.git/`. On each re-read, an existing `src` whose `realpath` lies outside the host root or under its `.post-lab/` or `.git/` is a Problem (`src: resolves outside the repo` / `src: resolves into .post-lab/` / `src: resolves into .git/`), and the item is not rendered (D20). |
+| Data table | Paginated like JSON outputs (20 rows a page); the item keeps its stored `w` and `h`. Booleans render as a shadcn Checkbox. Editable strings and numbers render as text; a click opens a shadcn Input in place, Enter or blur commits, Escape cancels. A number edit that `Number()` does not turn into a finite number is not sent; the input stays open, marked invalid. Committing an unchanged value sends nothing. Interactive parts carry `nodrag` (and the table `nowheel` when it overflows), so they do not drag or zoom the canvas. While an inline input is open, Cmd+Z goes to it. |
+| Data edits | The UI applies the edit to its copy of the rows at once, then sends `PATCH /api/data/:id`. On any error it shows a toast with the server's message and reloads the board. The server, in the store's queue: finds the valid `data` item (404 otherwise); re-reads and parses `src` (409 if it no longer parses as an array of objects); checks that `rows[row][key]` exists, is a boolean, number or single-line string, and equals `expected` (409 otherwise, with what it found); replaces it with `modify(text, [row, key], value, {})` and `applyEdits`; puts the new parsed rows into the store; writes with write-file-atomic (which writes through a symlink to its target and keeps the file mode). |
+| Data guide | The guide's field reference lists `data` from its schema like every other type (D13); its body text is "Caption. May be empty." The guide also states that post-lab edits `src` in place, one value at a time, and that the file must be a JSON array of objects. |
+| Data watching | Besides `.post-lab/` (Board store), after each re-read the store makes chokidar's watched set match the real paths of the bound files: `add` for newly bound ones (a missing file is still added, so its creation is seen), `unwatch` for ones no item binds any more. Their events schedule the same debounced re-read as `.post-lab/` changes. A `data` event goes out only when the file's text differs from the last read. |
 | Placing arrivals | The sync reducer records the ID of every positioned item that reaches it as a streamed `item` event for an ID not yet on the board, and drops IDs that leave the board. Once every item node has a measured size, the canvas runs D26's placement on the recorded IDs, clears them, and saves any moves with one `edit`. Candidate positions for a box are its own `x`/`y` crossed with each obstacle's edges plus or minus the 40 pixel gap (the nearest free position always lies on one); the nearest free candidate wins. The guide's "Placing items" section states the rule for agents. |
 | Strokes | Each stroke is a React Flow node at its bounding box, drawn with perfect-freehand as an SVG path. Strokes are drawn above every item; only the ink catches the pointer, so items under the empty part of a stroke's box stay clickable. Drawing never changes an item file. |
 
 ### Out of scope for v1
 
-Not required by `docs/requirements.md`, so not built: board export (D4), rendered markdown in notes (D3), multi-user collaboration, cancelling a running cell, nested frames, free-floating arrows.
+Not required by `docs/requirements.md`, so not built: board export (D4), rendered markdown in notes (D3), multi-user collaboration, cancelling a running cell, nested frames, free-floating arrows. For data items (D21): CSV files, adding, removing or reordering rows and columns, editing `null`, objects, arrays or multi-line strings, sorting and filtering the table, and copying data items with Cmd+C (D18 covers notes, text and shapes only).
 
 ## Item file format
 
@@ -45,6 +51,7 @@ Common frontmatter for positioned items: `type`, `x`, `y`, `w`, `h`, optional `z
 | `image` | `src` (path relative to the board, normally `assets/<file>`) | caption, optional |
 | `link` | `url`, optional `preview` (`title`, `description`, `image`) | note, optional |
 | `cell` | `command` (shell string), optional `cwd` (relative to host root); `h` is its least height, as it grows to fit its outputs and nothing in it scrolls | description, optional |
+| `data` | `src` (JSON file, relative to the host repo root, D20); no style tokens | caption, optional |
 | `connector` | `from`, `to` (item IDs); no position or size | label, optional |
 
 Example, `.post-lab/items/k3f9a0qz.md`:
@@ -63,6 +70,20 @@ Monthly churn by cohort.
 
 `strokes.json`: `{ "strokes": [{ "id": "<id>", "color": "<palette>", "size": "s|m|l", "points": [[x, y, pressure], ...] }] }`. Strokes are top level (never in a frame) with absolute positions.
 
+Example, `.post-lab/items/c4r01s7a.md` binding `cracker-music`'s carol list:
+
+```markdown
+---
+type: data
+x: 0
+y: 0
+w: 480
+h: 600
+src: data/carols.json
+---
+Carols in the post. Tick deleted to drop one.
+```
+
 Parsing: post-lab splits the file at the `---` fences itself and parses the frontmatter with `yaml` (YAML 1.2 core schema, so `no` and dates stay strings). An empty body is written as nothing after the closing fence, so files round-trip byte for byte.
 
 ## HTTP API
@@ -72,8 +93,9 @@ All routes are under `/api`. Every request must carry post-lab's own Host, and e
 | Route | Purpose |
 |---|---|
 | `GET /api/info` | Host repo name |
-| `GET /api/events` | SSE stream: `item`, `item-removed`, `strokes`, `outputs`, `problems` events |
-| `GET /api/board` | Items, strokes, problems and output listings |
+| `GET /api/events` | SSE stream: `item`, `item-removed`, `strokes`, `outputs`, `data`, `problems` events |
+| `GET /api/board` | Items, strokes, problems, output listings and data files |
+| `PATCH /api/data/:id` | Change one value in a data item's `src` (D22). JSON body `{ row, key, expected, value }`: `row` a non-negative integer, `key` a string, `expected` and `value` both booleans, both finite numbers or both single-line strings (400 otherwise). 204 on success; 404 when `:id` is not a valid data item; 409 when the file no longer has `expected` at that row and key, or no longer parses; the response text says why |
 | `PUT /api/items/:id`, `DELETE …` | Save or delete an item file |
 | `PUT /api/strokes` | Save `strokes.json` |
 | `POST /api/assets?id=<item-id>` | Upload a pasted or dropped image (raw body, at most 25 MB; PNG, JPEG, GIF, WebP or SVG by `Content-Type`) as `assets/<item-id>.<ext>`; returns its `src` |
@@ -88,6 +110,7 @@ All routes are under `/api`. Every request must carry post-lab's own Host, and e
 - Writes go out with frames first and connectors last (deletes the other way round), so restoring a frame and its children never names a missing item.
 - Cmd+Z undoes and Shift+Cmd+Z redoes (Ctrl on other systems). While a text editor is open, the keys go to the text box instead.
 - Undo writes each item's state before through the usual `PUT`/`DELETE`; redo writes its state after. A new edit clears the redo steps. The history keeps the last 100 steps.
+- A table edit in a data item is one step holding the item ID, `src`, row, key, and the value before and after (D24). Undo sends `PATCH /api/data/:id` with `expected` set to the after value and `value` to the before value; redo the reverse. A 404 or 409 skips the step and the notice names `src`.
 - Last write wins (D8) applies to files, not to undo: undo leaves an item alone if it has changed since the step (on disk, by an agent or in another tab), applies the rest of the step, and says in a notice which files it skipped (by path). Redo does the same. Changes are compared as the files post-lab would write, leaving out a link's `preview`, which the server writes in after a link is saved. Only the applied part of a step moves to the other stack.
 
 ## Package layout (this repo)
