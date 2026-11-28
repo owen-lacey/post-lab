@@ -1,6 +1,6 @@
 {
   "name": "post-lab",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Storyboarding and data analysis canvas for blog posts, run from the repo it lives in",
   "license": "MIT",
   "type": "module",
