@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FRAME_HEIGHT_MESSAGE, frameHeight } from './frame-height';
 import { rendererFor } from './renderer-for';
 import { csvRows, jsonRows } from './rows';
 
@@ -72,5 +73,23 @@ describe('csvRows', () => {
 
   it('rejects rows with the wrong number of fields', () => {
     expect(csvRows('a,b\n1\n')).toMatchObject({ ok: false, message: /row 1/ });
+  });
+});
+
+describe('frameHeight', () => {
+  it('rounds up the height of a frame-height message', () => {
+    expect(frameHeight({ type: FRAME_HEIGHT_MESSAGE, height: 812.4 })).toBe(813);
+  });
+
+  it.each([
+    ['another type', { type: 'other', height: 500 }],
+    ['a missing height', { type: FRAME_HEIGHT_MESSAGE }],
+    ['a string height', { type: FRAME_HEIGHT_MESSAGE, height: '500' }],
+    ['a zero height', { type: FRAME_HEIGHT_MESSAGE, height: 0 }],
+    ['an infinite height', { type: FRAME_HEIGHT_MESSAGE, height: Infinity }],
+    ['a string', FRAME_HEIGHT_MESSAGE],
+    ['null', null],
+  ])('ignores %s', (_, data) => {
+    expect(frameHeight(data)).toBeUndefined();
   });
 });

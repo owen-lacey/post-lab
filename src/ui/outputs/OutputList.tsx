@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { errorMessage, post } from '@/lib/api';
 import { openOutputUrl, outputFolderUrl, outputUrl } from '@/lib/files';
 import type { OutputFile } from '../../shared/board';
+import { HtmlOutput } from './HtmlOutput';
 import { rendererFor } from './renderer-for';
 import { WithText } from './WithText';
 
@@ -26,15 +27,7 @@ function OutputBody({ cellId, file }: { cellId: string; file: OutputFile }) {
         <WithText url={url}>{(text) => <VegaOutput text={text} baseUrl={baseUrl} />}</WithText>
       );
     case 'html':
-      // allow-scripts only: the page gets an opaque origin, so it cannot reach post-lab's API.
-      return (
-        <iframe
-          src={url}
-          title={file.name}
-          sandbox="allow-scripts"
-          className="h-96 w-full rounded-md border"
-        />
-      );
+      return <HtmlOutput url={url} title={file.name} />;
     case 'markdown':
       return (
         <WithText url={url}>{(text) => <MarkdownOutput text={text} baseUrl={baseUrl} />}</WithText>
